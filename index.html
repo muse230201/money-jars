@@ -33,7 +33,6 @@
     .animate-fade-in {
       animation: fadeIn 0.2s ease-out;
     }
-    /* Custom subtle scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -48,7 +47,7 @@
   </style>
 </head>
 <body class="bg-gradient-to-br from-sky-50 via-white to-pink-50 text-slate-800 min-h-screen selection:bg-sky-200">
-  <!-- Subtle Ocean Pastel Bubbles Background -->
+  <!-- Nền bong bóng pastel nhẹ nhàng -->
   <div class="pointer-events-none fixed inset-0 overflow-hidden z-0 opacity-45" aria-hidden="true">
     <svg class="absolute -top-8 -right-8 w-64 h-64 text-sky-200" viewBox="0 0 200 200" fill="none">
       <circle cx="120" cy="70" r="36" fill="currentColor" fill-opacity="0.35" />
@@ -61,13 +60,13 @@
     </svg>
   </div>
 
-  <!-- Toast Container -->
+  <!-- Thông báo Toast -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 max-w-sm pointer-events-none"></div>
 
-  <!-- Main App Root -->
+  <!-- Khung ứng dụng chính -->
   <div id="app" class="relative z-10 min-h-screen"></div>
 
-  <!-- Modal Root -->
+  <!-- Khung Modal -->
   <div id="modal-root"></div>
 
   <script>
@@ -100,7 +99,7 @@
       ];
 
       // ======================================================================
-      // 2. INLINE SVG ICONS
+      // 2. INLINE SVG ICONS (UI CONTROLS ONLY - NO JAR EMOJIS)
       // ======================================================================
       const SVG = {
         fish: (cls = 'w-9 h-9') => `
@@ -138,10 +137,11 @@
         cloud: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
         refresh: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>`,
         calendar: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>`,
+        swap: (cls = 'w-3 h-3') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>`,
       };
 
       // ======================================================================
-      // 3. UTILITIES (INTEGER VND, VN DATES, ESCAPING)
+      // 3. UTILITIES (INTEGER VND, VN DATES, ESCAPING, JAR TYPE HELPER)
       // ======================================================================
       function generateId() {
         if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -221,6 +221,18 @@
         return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       }
 
+      /**
+       * Xác định phân loại hũ cha (tương thích ngược với dữ liệu cũ chưa có jarType)
+       * - Hũ Tiết kiệm chính (isSavings: true) luôn là 'savings'
+       * - Các hũ cha khác mặc định là 'consumption', hoặc 'savings' nếu người dùng gán thẻ
+       */
+      function getJarType(jar) {
+        if (!jar) return 'consumption';
+        if (jar.isSavings) return 'savings';
+        if (jar.parentId) return 'consumption';
+        return jar.jarType === 'savings' ? 'savings' : 'consumption';
+      }
+
       // ======================================================================
       // 4. APPLICATION STATE & STORAGE / CLOUD SYNC
       // ======================================================================
@@ -248,14 +260,12 @@
         syncStatus: 'local', // 'local' | 'syncing' | 'synced' | 'error'
         lastSyncedAt: '',
         editingTotalBudget: false,
-        // History & Reports filters
         historySubTab: 'history', // 'history' | 'reports'
         filterPeriod: 'ACTIVE',
         filterJar: 'ALL',
         filterType: 'ALL',
         filterSearch: '',
         reportPeriodId: 'ACTIVE',
-        // Active modal
         modal: null,
         submitting: false,
       };
@@ -339,7 +349,6 @@
             data.transactions = remote.transactions || [];
             localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
           } else if (data.periods.length > 0) {
-            // Cloud trống nhưng máy đang có dữ liệu -> đẩy lên cloud
             await saveData(false);
             return;
           }
@@ -363,7 +372,7 @@
             ? 'bg-rose-50 text-rose-800 border-rose-200'
             : 'bg-emerald-50 text-emerald-800 border-emerald-200'
         }`;
-        el.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${escapeHtml(message)}</span>`;
+        el.innerHTML = `<span>${type === 'error' ? '!' : '✓'}</span><span>${escapeHtml(message)}</span>`;
         container.appendChild(el);
         setTimeout(() => {
           el.remove();
@@ -416,6 +425,7 @@
 
           const node = {
             ...jar,
+            jarType: getJarType(jar),
             allocatedAmount: allocated,
             depth,
             pathLabel: currentPath.join(' › '),
@@ -504,14 +514,19 @@
         const activeTxs = activePeriod ? data.transactions.filter((t) => t.periodId === activePeriod.id) : [];
         const tree = buildJarTreeAndStats(activeJars, activeTxs);
 
-        // Tổng tiết kiệm tích lũy qua TẤT CẢ các kỳ
+        // Tổng tiết kiệm = Tổng số dư còn lại của TẤT CẢ hũ cha mang thẻ 'savings' qua mọi kỳ (không cộng trùng)
         let totalSavingsAccumulated = 0;
+        let activeSavingsCount = 0;
         for (const p of data.periods) {
           const pJars = data.jars.filter((j) => j.periodId === p.id);
           const pTxs = data.transactions.filter((t) => t.periodId === p.id);
           const { roots } = buildJarTreeAndStats(pJars, pTxs);
-          const sav = roots.find((r) => r.isSavings);
-          if (sav) totalSavingsAccumulated += sav.remaining;
+          for (const r of roots) {
+            if (r.jarType === 'savings') {
+              totalSavingsAccumulated += r.remaining;
+              if (activePeriod && p.id === activePeriod.id) activeSavingsCount += 1;
+            }
+          }
         }
 
         const totalBudget = activePeriod ? Math.round(Number(activePeriod.totalBudget) || 0) : 0;
@@ -528,6 +543,7 @@
           activeTxs,
           tree,
           totalSavingsAccumulated,
+          activeSavingsCount,
           stats: { totalBudget, totalAllocated, unallocated, totalSpent, totalRemaining, usedPct },
         };
       }
@@ -608,7 +624,7 @@
       }
 
       // ======================================================================
-      // 7. RENDERING: MAIN VIEWS (SYNC BADGE, CREATE PERIOD, DASHBOARD, ETC.)
+      // 7. RENDERING: SHARED BADGES & MAIN VIEWS
       // ======================================================================
       function renderSyncBadge() {
         if (ui.syncStatus === 'synced') {
@@ -621,6 +637,30 @@
           return `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Lỗi đồng bộ</span>`;
         }
         return `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Lưu trên máy</span>`;
+      }
+
+      /**
+       * Render nút/nhãn phân loại Tiêu dùng <-> Tiết kiệm cho hũ cha
+       */
+      function renderJarTypePill(jarNode) {
+        if (jarNode.depth !== 0) return '';
+        if (jarNode.isSavings) {
+          return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 border border-pink-200">Tiết kiệm</span>`;
+        }
+        if (jarNode.jarType === 'savings') {
+          return `
+            <button type="button" onclick="event.stopPropagation(); MJ.toggleJarType('${jarNode.id}')"
+              class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 hover:bg-pink-200/80 text-pink-700 border border-pink-200 transition active:scale-95"
+              title="Đang tính vào Tổng tiết kiệm — Bấm để đổi sang Tiêu dùng">
+              <span>Tiết kiệm</span>${SVG.swap('w-2.5 h-2.5')}
+            </button>`;
+        }
+        return `
+          <button type="button" onclick="event.stopPropagation(); MJ.toggleJarType('${jarNode.id}')"
+            class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 transition active:scale-95"
+            title="Hũ tiêu dùng — Bấm để đổi sang Tiết kiệm">
+            <span>Tiêu dùng</span>${SVG.swap('w-2.5 h-2.5')}
+          </button>`;
       }
 
       function renderStatCard(label, value, sub = '', dotClass = 'bg-sky-400', extraClass = '') {
@@ -703,7 +743,6 @@
         const alert = getAlertStatus(jarNode, data.settings);
         const colorObj = JAR_COLORS.find((c) => c.id === jarNode.color) || JAR_COLORS[0];
 
-        // Lấy danh sách các khoản chi tiêu của hũ (và toàn bộ nhánh con nếu là hũ cha)
         const descIds = getDescendantIds(jarNode);
         const allJarExpenses = activeTxs
           .filter((t) => t.type === 'expense' && descIds.includes(t.jarId))
@@ -755,7 +794,6 @@
               ? 'border-sky-100 hover:border-sky-200 shadow-xs hover:shadow-sm p-4'
               : 'border-slate-100 hover:border-sky-200 bg-slate-50/60 p-3 mt-2 ml-3 sm:ml-6'
           }">
-            <!-- Vùng tiêu đề bấm được để mở rộng / thu gọn -->
             <div onclick="MJ.toggleExpand('${jarNode.id}')" class="cursor-pointer select-none">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
@@ -766,7 +804,7 @@
                   <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                       <h4 class="font-bold text-slate-800 text-sm sm:text-base truncate">${escapeHtml(jarNode.name)}</h4>
-                      ${jarNode.isSavings ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">Tiết kiệm</span>` : ''}
+                      ${renderJarTypePill(jarNode)}
                       ${alert.level !== 'safe' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${alert.badgeClass}">${escapeHtml(alert.label)}</span>` : ''}
                     </div>
                     <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
@@ -810,7 +848,6 @@
               </div>
             </div>
 
-            <!-- Nội dung mở rộng: Nhánh con & Danh sách các món đã mua -->
             ${
               isExpanded
                 ? `<div class="mt-3 pt-3 border-t border-sky-100/80 animate-fade-in">
@@ -867,13 +904,18 @@
       }
 
       function renderDashboard(derived) {
-        const { activePeriod, stats, totalSavingsAccumulated, tree, activeTxs } = derived;
+        const { activePeriod, stats, totalSavingsAccumulated, activeSavingsCount, tree, activeTxs } = derived;
         const barColor =
           stats.usedPct > data.settings.dangerPct
             ? 'bg-gradient-to-r from-rose-400 to-rose-500'
             : stats.usedPct >= data.settings.warningPct
             ? 'bg-gradient-to-r from-amber-300 to-amber-500'
             : 'bg-gradient-to-r from-sky-400 to-pink-400';
+
+        const savingsSub =
+          activeSavingsCount > 1
+            ? `Gồm ${activeSavingsCount} hũ Tiết kiệm kỳ này`
+            : 'Tích lũy tất cả kỳ';
 
         return `
           <div class="space-y-5">
@@ -888,7 +930,7 @@
               ${
                 activePeriod.status === 'draft'
                   ? `<button onclick="MJ.setTab('allocate')" class="px-4 py-2 rounded-2xl bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold hover:bg-amber-200/70 transition">
-                      ⚠️ Chưa hoàn tất phân bổ (${formatVND(stats.unallocated)}) →
+                      Chưa hoàn tất phân bổ (${formatVND(stats.unallocated)}) →
                     </button>`
                   : ''
               }
@@ -899,7 +941,7 @@
               ${renderStatCard('Đã phân bổ', formatVND(stats.totalAllocated), stats.unallocated === 0 ? 'Khớp 100%' : 'Còn ' + formatVND(stats.unallocated), 'bg-indigo-400')}
               ${renderStatCard('Đã chi tiêu', formatVND(stats.totalSpent), stats.usedPct + '% ngân sách', 'bg-rose-400')}
               ${renderStatCard('Còn lại các hũ', formatVND(stats.totalRemaining), '', 'bg-emerald-400')}
-              ${renderStatCard('Tổng tiết kiệm', formatVND(totalSavingsAccumulated), 'Tích lũy tất cả kỳ', 'bg-pink-400', 'col-span-2 lg:col-span-1')}
+              ${renderStatCard('Tổng tiết kiệm', formatVND(totalSavingsAccumulated), savingsSub, 'bg-pink-400', 'col-span-2 lg:col-span-1')}
             </div>
 
             <div class="bg-white/95 border border-sky-100 rounded-3xl p-4 sm:p-5 shadow-xs">
@@ -949,11 +991,11 @@
                 }
                 <span class="w-3 h-3 rounded-full shrink-0 ${colorObj.dot}" aria-hidden="true"></span>
                 <div class="min-w-0">
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(jarNode.name)}</span>
-                    ${jarNode.isSavings ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">Tiết kiệm</span>` : ''}
+                    ${renderJarTypePill(jarNode)}
                   </div>
-                  <div class="text-xs text-slate-500 tabular-nums">
+                  <div class="text-xs text-slate-500 tabular-nums mt-0.5">
                     Phân bổ: <strong class="text-slate-700">${formatVND(jarNode.allocatedAmount)}</strong>
                     ${
                       hasChildren
@@ -1009,7 +1051,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Hũ & Phân bổ ngân sách</h2>
-                <p class="text-xs sm:text-sm text-slate-500">Tổng tiền kỳ = Tổng ngân sách các hũ cấp cao nhất (nhánh con nằm trong hũ cha).</p>
+                <p class="text-xs sm:text-sm text-slate-500">Tổng tiền kỳ = Tổng ngân sách các hũ cấp cao nhất. Bấm vào thẻ Tiêu dùng / Tiết kiệm để chuyển loại hũ cha.</p>
               </div>
               <button onclick="MJ.openJarModal(null, '')" class="px-4 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition">
                 ${SVG.plus('w-4 h-4')}<span>Tạo hũ mới</span>
@@ -1054,7 +1096,7 @@
 
               ${
                 isOver
-                  ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">⚠️ Tổng tiền phân bổ đang vượt quá ngân sách kỳ! Vui lòng giảm bớt.</div>`
+                  ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">Tổng tiền phân bổ đang vượt quá ngân sách kỳ! Vui lòng giảm bớt.</div>`
                   : ''
               }
 
@@ -1083,7 +1125,6 @@
       function renderHistoryAndReports(derived) {
         const { activePeriod, closedPeriods, totalSavingsAccumulated } = derived;
 
-        // Build global jar path map
         const jarById = {};
         data.jars.forEach((j) => (jarById[j.id] = j));
         function getPath(j) {
@@ -1123,7 +1164,6 @@
           return { label: type, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
         };
 
-        // Report data
         const targetReportPeriod =
           (ui.reportPeriodId === 'ACTIVE'
             ? activePeriod || closedPeriods[0]
@@ -1173,7 +1213,6 @@
                 ${renderStatCard('Tổng tiết kiệm tích lũy', formatVND(totalSavingsAccumulated), 'Tất cả các kỳ', 'bg-pink-400')}
               </div>
 
-              <!-- Pure HTML/CSS Visual Bar Chart -->
               <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <h4 class="font-bold text-slate-800 text-sm sm:text-base">So sánh Ngân sách vs Đã chi theo hũ</h4>
@@ -1209,7 +1248,6 @@
                 </div>
               </div>
 
-              <!-- Top 5 Expenses -->
               <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs">
                 <h4 class="font-bold text-slate-800 mb-3 text-sm sm:text-base">Top 5 khoản chi lớn nhất kỳ</h4>
                 ${
@@ -1245,13 +1283,13 @@
                             (cp) => `
                           <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-wrap items-center justify-between gap-2">
                             <div>
-                              <div class="font-bold text-sm text-slate-800">🔒 ${escapeHtml(cp.name)}</div>
+                              <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">${SVG.lock('w-3.5 h-3.5 text-slate-400')}<span>${escapeHtml(cp.name)}</span></div>
                               <div class="text-xs text-slate-500 mt-0.5 tabular-nums">
                                 Ngân sách: ${formatVND(cp.closingSummary?.totalBudget || cp.totalBudget)} • Đã chi: ${formatVND(cp.closingSummary?.totalSpent || 0)}
                               </div>
                             </div>
                             <div class="text-right">
-                              <span class="text-xs text-pink-600 font-semibold block">Chuyển vào Tiết kiệm</span>
+                              <span class="text-xs text-pink-600 font-semibold block">Chuyển quỹ Tiết kiệm</span>
                               <span class="font-extrabold text-sm text-pink-600 tabular-nums">+${formatVND(cp.closingSummary?.totalTransferredToSavings || 0)}</span>
                             </div>
                           </div>`
@@ -1284,7 +1322,7 @@
                 ? reportHtml
                 : `
                 <div class="bg-white/95 border border-sky-100 rounded-3xl p-4 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <input type="text" placeholder="🔍 Tìm tên sản phẩm, ghi chú..." value="${escapeHtml(ui.filterSearch)}"
+                  <input type="text" placeholder="Tìm tên sản phẩm, ghi chú..." value="${escapeHtml(ui.filterSearch)}"
                     oninput="MJ.setFilter('filterSearch', this.value)"
                     class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-400 outline-none" />
 
@@ -1368,9 +1406,11 @@
 
       function renderCloseAndSettings(derived) {
         const { activePeriod, tree } = derived;
-        const nonSavingsRoots = tree.roots.filter((r) => !r.isSavings);
-        const savingsJar = tree.roots.find((r) => r.isSavings);
-        const totalToTransfer = nonSavingsRoots.reduce((s, r) => s + (r.remaining > 0 ? r.remaining : 0), 0);
+        // Chỉ chuyển tiền dư từ các hũ cha loại 'consumption' (Tiêu dùng)
+        const consumptionRoots = tree.roots.filter((r) => r.jarType === 'consumption');
+        const savingsRoots = tree.roots.filter((r) => r.jarType === 'savings');
+        const totalToTransfer = consumptionRoots.reduce((s, r) => s + (r.remaining > 0 ? r.remaining : 0), 0);
+        const totalSavingsKept = savingsRoots.reduce((s, r) => s + r.remaining, 0);
 
         return `
           <div class="max-w-2xl mx-auto space-y-6">
@@ -1385,33 +1425,39 @@
                         <h3 class="font-bold text-slate-800 text-base">Kết thúc kỳ ngân sách hiện tại</h3>
                         <p class="text-xs text-slate-500">${escapeHtml(activePeriod.name)}</p>
                       </div>
-                      <span class="text-xs font-semibold text-pink-600 bg-pink-50 px-2.5 py-1 rounded-full">Chuyển tiền dư → Tiết kiệm</span>
+                      <span class="text-xs font-semibold text-pink-600 bg-pink-50 px-2.5 py-1 rounded-full">Chuyển tiền dư Tiêu dùng → Tiết kiệm</span>
                     </div>
 
                     <div class="divide-y divide-slate-100">
-                      ${nonSavingsRoots
-                        .map((r) => {
-                          const cObj = JAR_COLORS.find((c) => c.id === r.color) || JAR_COLORS[0];
-                          return `
-                        <div class="py-2 flex items-center justify-between text-sm">
-                          <div>
-                            <span class="font-semibold text-slate-700 inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0 ${cObj.dot}"></span>${escapeHtml(r.name)}</span>
-                            <span class="block text-xs text-slate-400 tabular-nums pl-4.5">Ngân sách ${formatVND(r.allocatedAmount)} • Đã chi ${formatVND(r.totalSpent)}</span>
-                          </div>
-                          <span class="font-bold tabular-nums ${r.remaining > 0 ? 'text-emerald-600' : 'text-slate-400'}">
-                            ${r.remaining > 0 ? '+' + formatVND(r.remaining) : '0đ'}
-                          </span>
-                        </div>`;
-                        })
-                        .join('')}
+                      ${
+                        consumptionRoots.length === 0
+                          ? `<div class="py-3 text-xs text-slate-400">Không có hũ Tiêu dùng nào cần chuyển quỹ.</div>`
+                          : consumptionRoots
+                              .map((r) => {
+                                const cObj = JAR_COLORS.find((c) => c.id === r.color) || JAR_COLORS[0];
+                                return `
+                              <div class="py-2 flex items-center justify-between text-sm">
+                                <div>
+                                  <span class="font-semibold text-slate-700 inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0 ${cObj.dot}"></span>${escapeHtml(r.name)}</span>
+                                  <span class="block text-xs text-slate-400 tabular-nums pl-4.5">Ngân sách ${formatVND(r.allocatedAmount)} • Đã chi ${formatVND(r.totalSpent)}</span>
+                                </div>
+                                <span class="font-bold tabular-nums ${r.remaining > 0 ? 'text-emerald-600' : 'text-slate-400'}">
+                                  ${r.remaining > 0 ? '+' + formatVND(r.remaining) : '0đ'}
+                                </span>
+                              </div>`;
+                              })
+                              .join('')
+                      }
                     </div>
 
-                    <div class="p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-pink-50 border border-pink-100 flex items-center justify-between">
+                    <div class="p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-pink-50 border border-pink-100 flex items-center justify-between gap-3">
                       <div>
-                        <span class="text-xs font-semibold text-slate-600 block">Tổng tiền dư chuyển vào Tiết kiệm</span>
-                        <span class="text-[11px] text-slate-400">(Không chuyển trùng số dư ${formatVND(savingsJar?.remaining || 0)} của chính hũ Tiết kiệm)</span>
+                        <span class="text-xs font-semibold text-slate-600 block">Tổng tiền dư chuyển vào Tiết kiệm chính</span>
+                        <span class="text-[11px] text-slate-500 block mt-0.5">
+                          Các hũ mang thẻ Tiết kiệm (${savingsRoots.map((s) => escapeHtml(s.name)).join(', ')}) đang có <strong>${formatVND(totalSavingsKept)}</strong> được giữ nguyên, không chuyển trùng.
+                        </span>
                       </div>
-                      <span class="text-xl font-extrabold text-pink-600 tabular-nums">+${formatVND(totalToTransfer)}</span>
+                      <span class="text-xl font-extrabold text-pink-600 tabular-nums shrink-0">+${formatVND(totalToTransfer)}</span>
                     </div>
 
                     <button onclick="MJ.openClosePeriodModal()"
@@ -1492,13 +1538,13 @@
               <h3 class="font-bold text-slate-800 text-base">Sao lưu & Xuất dữ liệu</h3>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button onclick="MJ.exportJSON()" class="py-3 px-4 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-sm font-semibold border border-sky-200 transition">
-                  ⬇️ Sao lưu JSON
+                  Sao lưu JSON
                 </button>
                 <button onclick="MJ.exportCSV()" class="py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold border border-emerald-200 transition">
-                  📊 Xuất Excel (CSV)
+                  Xuất Excel (CSV)
                 </button>
                 <label class="py-3 px-4 rounded-2xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-sm font-semibold border border-pink-200 text-center cursor-pointer transition">
-                  ⬆️ Khôi phục JSON
+                  Khôi phục JSON
                   <input type="file" accept=".json" onchange="MJ.importJSON(event)" class="hidden" />
                 </label>
               </div>
@@ -1534,7 +1580,7 @@
               </div>
 
               <form onsubmit="MJ.submitExpense(event, false)" class="space-y-4">
-                ${error ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">⚠️ ${escapeHtml(error)}</div>` : ''}
+                ${error ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">${escapeHtml(error)}</div>` : ''}
                 ${
                   overspendWarning
                     ? `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2.5">
@@ -1597,10 +1643,11 @@
             </div>
           `;
         } else if (ui.modal.type === 'jar') {
-          const { editingJar, parentId, selectedColor, error } = ui.modal;
+          const { editingJar, parentId, selectedColor, selectedJarType, error } = ui.modal;
           const parentNode = parentId ? derived.tree.computedMap[parentId] : null;
           const currentAmt = editingJar ? editingJar.allocatedAmount : 0;
           const maxAllowed = parentNode ? parentNode.unassignedInJar + currentAmt : derived.stats.unallocated + currentAmt;
+          const canChooseType = !parentId && !(editingJar && editingJar.isSavings);
 
           content = `
             <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-6 shadow-xl border border-sky-100 max-h-[92vh] overflow-y-auto">
@@ -1615,11 +1662,11 @@
               </div>
 
               <form onsubmit="MJ.submitJar(event)" class="space-y-4">
-                ${error ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">⚠️ ${escapeHtml(error)}</div>` : ''}
+                ${error ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">${escapeHtml(error)}</div>` : ''}
 
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Tên hũ *</label>
-                  <input id="jar-name" type="text" placeholder="VD: Cà phê, trà, đồ uống..." value="${escapeHtml(ui.modal.draftName ?? (editingJar?.name || ''))}"
+                  <input id="jar-name" type="text" placeholder="VD: Dự trù phát sinh, Cà phê..." value="${escapeHtml(ui.modal.draftName ?? (editingJar?.name || ''))}"
                     class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
                 </div>
 
@@ -1633,6 +1680,35 @@
                     oninput="this.value = MJ.fmtInput(this.value)"
                     class="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 focus:border-sky-400 outline-none text-base font-bold text-sky-700 tabular-nums" />
                 </div>
+
+                ${
+                  canChooseType
+                    ? `<div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Phân loại hũ cha</label>
+                        <div class="grid grid-cols-2 gap-2.5">
+                          <button type="button" onclick="MJ.pickJarType('consumption')"
+                            class="py-2.5 px-3 rounded-xl border text-xs font-bold transition ${
+                              selectedJarType === 'consumption'
+                                ? 'bg-sky-50 border-sky-400 text-sky-700 ring-2 ring-sky-100'
+                                : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                            }">
+                            Tiêu dùng
+                          </button>
+                          <button type="button" onclick="MJ.pickJarType('savings')"
+                            class="py-2.5 px-3 rounded-xl border text-xs font-bold transition ${
+                              selectedJarType === 'savings'
+                                ? 'bg-pink-50 border-pink-400 text-pink-700 ring-2 ring-pink-100'
+                                : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                            }">
+                            Tiết kiệm
+                          </button>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                          Hũ mang thẻ <strong>Tiết kiệm</strong> được cộng chung vào <strong>Tổng tiết kiệm</strong> trên Tổng quan và giữ nguyên khi chốt kỳ. Bạn có thể đổi lại sang Tiêu dùng bất cứ lúc nào.
+                        </p>
+                      </div>`
+                    : ''
+                }
 
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1.5">Màu sắc</label>
@@ -1675,7 +1751,7 @@
                 </div>
 
                 <div class="flex gap-2 mb-3">
-                  <input type="text" placeholder="🔍 Tìm sản phẩm trong hũ..." value="${escapeHtml(ui.modal.search || '')}"
+                  <input type="text" placeholder="Tìm sản phẩm trong hũ..." value="${escapeHtml(ui.modal.search || '')}"
                     oninput="MJ.setJarHistorySearch(this.value)"
                     class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none" />
                   <button onclick="MJ.openExpenseModal('', '${jarNode.id}')" class="px-3.5 py-2 rounded-xl bg-sky-500 text-white text-xs font-bold shrink-0">+ Chi tiêu</button>
@@ -1711,8 +1787,10 @@
           }
         } else if (ui.modal.type === 'close_period') {
           const { activePeriod, tree } = derived;
-          const nonSavingsRoots = tree.roots.filter((r) => !r.isSavings);
-          const totalTransfer = nonSavingsRoots.reduce((s, r) => s + (r.remaining > 0 ? r.remaining : 0), 0);
+          const consumptionRoots = tree.roots.filter((r) => r.jarType === 'consumption');
+          const savingsRoots = tree.roots.filter((r) => r.jarType === 'savings');
+          const totalTransfer = consumptionRoots.reduce((s, r) => s + (r.remaining > 0 ? r.remaining : 0), 0);
+          const totalSavingsKept = savingsRoots.reduce((s, r) => s + r.remaining, 0);
           const end = new Date(activePeriod.endDate);
           end.setDate(end.getDate() + 1);
           const nextCycle = getDefaultCycleDates(data.settings.cycleStartDay, end);
@@ -1726,7 +1804,8 @@
 
               <div class="p-3.5 rounded-2xl bg-pink-50 border border-pink-100 text-xs text-slate-700 space-y-1">
                 <div>Kỳ sắp đóng: <strong>${escapeHtml(activePeriod.name)}</strong></div>
-                <div>Tổng tiền dư chuyển vào Tiết kiệm: <strong class="text-pink-600 text-sm">+${formatVND(totalTransfer)}</strong></div>
+                <div>Tiền dư từ hũ Tiêu dùng chuyển vào Tiết kiệm chính: <strong class="text-pink-600 text-sm">+${formatVND(totalTransfer)}</strong></div>
+                <div>Các hũ mang thẻ Tiết kiệm giữ nguyên: <strong>${formatVND(totalSavingsKept)}</strong></div>
               </div>
 
               <form onsubmit="MJ.submitClosePeriod(event)" class="space-y-3.5">
@@ -1753,7 +1832,7 @@
                 </div>
                 <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
                   <input id="cl-copy" type="checkbox" checked class="rounded text-sky-500" />
-                  <span>Giữ nguyên cấu trúc hũ & nhánh con cho kỳ mới</span>
+                  <span>Giữ nguyên cấu trúc hũ, nhánh con & thẻ Tiêu dùng/Tiết kiệm cho kỳ mới</span>
                 </label>
 
                 <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
@@ -1825,7 +1904,6 @@
 
         appEl.innerHTML = `
           <div class="min-h-screen pb-24 md:pb-10">
-            <!-- PC TOP NAVIGATION BAR -->
             <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-sky-100 shadow-2xs">
               <div class="max-w-6xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
@@ -1836,7 +1914,6 @@
                   </div>
                 </div>
 
-                <!-- Desktop Nav Links -->
                 <nav class="hidden md:flex items-center gap-1 bg-sky-50/70 p-1 rounded-2xl border border-sky-100">
                   ${navItems
                     .map(
@@ -1868,18 +1945,15 @@
               </div>
             </header>
 
-            <!-- MAIN CONTENT -->
             <main class="max-w-6xl mx-auto px-3 sm:px-5 pt-5">
               ${mainContent}
             </main>
 
-            <!-- MOBILE FLOATING ACTION BUTTON -->
             <button onclick="MJ.openExpenseModal('', '')"
               class="md:hidden fixed right-4 bottom-20 z-30 flex items-center gap-1.5 px-4 py-3.5 rounded-full bg-gradient-to-r from-sky-500 to-pink-400 text-white font-bold shadow-lg shadow-sky-300/60 active:scale-95 transition">
               ${SVG.plus('w-5 h-5')}<span class="text-sm">Chi tiêu</span>
             </button>
 
-            <!-- MOBILE BOTTOM NAVIGATION -->
             <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-sky-100 px-2 py-1.5 flex justify-around items-center shadow-lg">
               ${navItems
                 .map(
@@ -1985,6 +2059,21 @@
           render();
         },
 
+        // --- TOGGLE JAR TYPE (TIÊU DÙNG <-> TIẾT KIỆM) ---
+        async toggleJarType(jarId) {
+          const jar = data.jars.find((j) => j.id === jarId);
+          if (!jar || jar.isSavings || jar.parentId) return;
+          const nextType = getJarType(jar) === 'savings' ? 'consumption' : 'savings';
+          jar.jarType = nextType;
+          await saveData();
+          showToast(
+            nextType === 'savings'
+              ? `Đã chuyển "${jar.name}" sang Tiết kiệm (cộng vào Tổng tiết kiệm).`
+              : `Đã chuyển "${jar.name}" sang Tiêu dùng.`
+          );
+          render();
+        },
+
         // --- CREATE PERIOD ---
         async submitCreatePeriod(e) {
           e.preventDefault();
@@ -2018,16 +2107,17 @@
             color: 'pink',
             allocatedAmount: 0,
             isSavings: true,
+            jarType: 'savings',
             sortOrder: 0,
             createdAt: now,
           });
 
           if (starter) {
             [
-              { name: 'Sinh hoạt thiết yếu', color: 'sky' },
-              { name: 'Tự thưởng', color: 'rose' },
-              { name: 'Makeup & Chăm sóc', color: 'violet' },
-              { name: 'Dự trù phát sinh', color: 'teal' },
+              { name: 'Sinh hoạt thiết yếu', color: 'sky', jarType: 'consumption' },
+              { name: 'Tự thưởng', color: 'rose', jarType: 'consumption' },
+              { name: 'Makeup & Chăm sóc', color: 'violet', jarType: 'consumption' },
+              { name: 'Dự trù phát sinh', color: 'teal', jarType: 'consumption' },
             ].forEach((t, i) => {
               data.jars.push({
                 id: generateId(),
@@ -2037,6 +2127,7 @@
                 color: t.color,
                 allocatedAmount: 0,
                 isSavings: false,
+                jarType: t.jarType,
                 sortOrder: i + 1,
                 createdAt: now,
               });
@@ -2100,6 +2191,7 @@
             editingJar,
             parentId: parentId || null,
             selectedColor: editingJar?.color || 'sky',
+            selectedJarType: editingJar ? getJarType(editingJar) : 'consumption',
             error: '',
           };
           renderModal();
@@ -2111,6 +2203,13 @@
           ui.modal.selectedColor = col;
           renderModal();
         },
+        pickJarType(t) {
+          if (ui.modal?.type !== 'jar') return;
+          ui.modal.draftName = document.getElementById('jar-name')?.value || '';
+          ui.modal.draftAmount = document.getElementById('jar-amount')?.value || '';
+          ui.modal.selectedJarType = t;
+          renderModal();
+        },
         fillMaxJarAmount(val) {
           const el = document.getElementById('jar-amount');
           if (el) el.value = formatInputVND(val);
@@ -2118,7 +2217,7 @@
         async submitJar(e) {
           e.preventDefault();
           const derived = getDerived();
-          const { editingJar, parentId, selectedColor } = ui.modal;
+          const { editingJar, parentId, selectedColor, selectedJarType } = ui.modal;
           const name = document.getElementById('jar-name').value.trim();
           const allocatedAmount = parseVND(document.getElementById('jar-amount').value);
 
@@ -2142,10 +2241,19 @@
             return renderModal();
           }
 
+          const finalJarType = editingJar?.isSavings
+            ? 'savings'
+            : parentId
+            ? 'consumption'
+            : selectedJarType === 'savings'
+            ? 'savings'
+            : 'consumption';
+
           if (editingJar) {
             editingJar.name = name;
             editingJar.allocatedAmount = allocatedAmount;
             editingJar.color = selectedColor;
+            editingJar.jarType = finalJarType;
           } else {
             const siblings = derived.activeJars.filter((j) => (j.parentId || null) === (parentId || null));
             data.jars.push({
@@ -2156,6 +2264,7 @@
               color: selectedColor,
               allocatedAmount,
               isSavings: false,
+              jarType: finalJarType,
               sortOrder: siblings.length,
               createdAt: new Date().toISOString(),
             });
@@ -2187,7 +2296,7 @@
         confirmDeleteJar(jarId) {
           const derived = getDerived();
           const node = derived.tree.computedMap[jarId];
-          if (!node || node.isSavings) return showToast('Không thể xóa hũ Tiết kiệm.', 'error');
+          if (!node || node.isSavings) return showToast('Không thể xóa hũ Tiết kiệm chính.', 'error');
           const descIds = getDescendantIds(node);
           const hasTx = derived.activeTxs.some((t) => descIds.includes(t.jarId));
           if (hasTx) {
@@ -2251,7 +2360,6 @@
           const transactionDate = document.getElementById('exp-date').value;
           const note = document.getElementById('exp-note').value.trim();
 
-          // Save draft in case re-render needed for warning/error
           ui.modal.draftTitle = title;
           ui.modal.draftAmount = amountStr;
           ui.modal.draftJarId = jarId;
@@ -2289,7 +2397,6 @@
             }
           }
 
-          // Anti-duplicate idempotency check
           if (!editingTx && data.transactions.some((t) => t.idempotencyKey === idempotencyKey)) {
             ui.modal = null;
             showToast('Giao dịch này đã được ghi nhận trước đó.', 'error');
@@ -2376,7 +2483,7 @@
             return showToast('Kỳ này đã được chốt trước đó!', 'error');
           }
           const savingsJar = tree.roots.find((r) => r.isSavings);
-          if (!savingsJar) return showToast('Không tìm thấy hũ Tiết kiệm.', 'error');
+          if (!savingsJar) return showToast('Không tìm thấy hũ Tiết kiệm chính.', 'error');
 
           const newTotalBudget = parseVND(document.getElementById('cl-budget').value);
           const newName = document.getElementById('cl-name').value.trim();
@@ -2391,8 +2498,9 @@
           let totalTransferred = 0;
           const breakdown = [];
 
+          // Chỉ chuyển tiền dư của các hũ cha loại 'consumption' (Tiêu dùng) sang hũ Tiết kiệm chính
           for (const root of tree.roots) {
-            if (root.isSavings) continue;
+            if (root.jarType === 'savings') continue;
             if (root.remaining > 0) {
               totalTransferred += root.remaining;
               data.transactions.unshift({
@@ -2447,6 +2555,7 @@
                 id: idMap[j.id],
                 periodId: newPeriodId,
                 parentId: j.parentId ? idMap[j.parentId] : null,
+                jarType: getJarType(j),
                 createdAt: new Date().toISOString(),
               });
             });
@@ -2459,6 +2568,7 @@
               color: 'pink',
               allocatedAmount: 0,
               isSavings: true,
+              jarType: 'savings',
               sortOrder: 0,
               createdAt: new Date().toISOString(),
             });
@@ -2569,7 +2679,7 @@
         },
       };
 
-      // Physical Keyboard Support for PIN Screen
+      // Hỗ trợ bàn phím vật lý cho màn hình khóa PIN
       window.addEventListener('keydown', (e) => {
         if (ui.unlocked) return;
         if (e.key >= '0' && e.key <= '9') {
@@ -2584,7 +2694,7 @@
         }
       });
 
-      // Boot Application
+      // Khởi chạy ứng dụng
       loadLocalData();
       render();
       if (ui.unlocked && data.cloudUrl) {
