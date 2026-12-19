@@ -89,17 +89,15 @@
       };
 
       const JAR_COLORS = [
-        { id: 'sky', bg: 'bg-sky-100', text: 'text-sky-700', border: 'border-sky-200' },
-        { id: 'pink', bg: 'bg-pink-100', text: 'text-pink-700', border: 'border-pink-200' },
-        { id: 'teal', bg: 'bg-teal-100', text: 'text-teal-700', border: 'border-teal-200' },
-        { id: 'violet', bg: 'bg-violet-100', text: 'text-violet-700', border: 'border-violet-200' },
-        { id: 'amber', bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200' },
-        { id: 'rose', bg: 'bg-rose-100', text: 'text-rose-700', border: 'border-rose-200' },
-        { id: 'emerald', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200' },
-        { id: 'indigo', bg: 'bg-indigo-100', text: 'text-indigo-700', border: 'border-indigo-200' },
+        { id: 'sky', bg: 'bg-sky-100', text: 'text-sky-700', border: 'border-sky-200', dot: 'bg-sky-400' },
+        { id: 'pink', bg: 'bg-pink-100', text: 'text-pink-700', border: 'border-pink-200', dot: 'bg-pink-400' },
+        { id: 'teal', bg: 'bg-teal-100', text: 'text-teal-700', border: 'border-teal-200', dot: 'bg-teal-400' },
+        { id: 'violet', bg: 'bg-violet-100', text: 'text-violet-700', border: 'border-violet-200', dot: 'bg-violet-400' },
+        { id: 'amber', bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-400' },
+        { id: 'rose', bg: 'bg-rose-100', text: 'text-rose-700', border: 'border-rose-200', dot: 'bg-rose-400' },
+        { id: 'emerald', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-400' },
+        { id: 'indigo', bg: 'bg-indigo-100', text: 'text-indigo-700', border: 'border-indigo-200', dot: 'bg-indigo-400' },
       ];
-
-      const JAR_ICONS = ['🫧', '🐠', '💄', '🍜', '☕', '🛍️', '🏠', '🚗', '💊', '🎁', '📚', '🎬', '🛡️', '🐷', '🌸', '✨'];
 
       // ======================================================================
       // 2. INLINE SVG ICONS
@@ -720,9 +718,7 @@
                       </button>`
                     : `<span class="w-6 shrink-0"></span>`
                 }
-                <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-lg border shrink-0 ${colorObj.bg} ${colorObj.border}">
-                  ${escapeHtml(jarNode.icon || '🫧')}
-                </div>
+                <span class="w-3 h-3 rounded-full shrink-0 ${colorObj.dot}" aria-hidden="true"></span>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <h4 class="font-bold text-slate-800 text-sm sm:text-base truncate">${escapeHtml(jarNode.name)}</h4>
@@ -854,9 +850,7 @@
                       </button>`
                     : `<span class="w-6 shrink-0"></span>`
                 }
-                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base border shrink-0 ${colorObj.bg} ${colorObj.border}">
-                  ${escapeHtml(jarNode.icon || '🫧')}
-                </div>
+                <span class="w-3 h-3 rounded-full shrink-0 ${colorObj.dot}" aria-hidden="true"></span>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
                     <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(jarNode.name)}</span>
@@ -1096,10 +1090,11 @@
                     .map((r) => {
                       const allocW = Math.round((r.allocatedAmount / maxBarVal) * 100);
                       const spentW = Math.round((r.totalSpent / maxBarVal) * 100);
+                      const cObj = JAR_COLORS.find((c) => c.id === r.color) || JAR_COLORS[0];
                       return `
                         <div>
                           <div class="flex justify-between text-xs mb-1">
-                            <span class="font-semibold text-slate-700">${escapeHtml(r.icon || '🫧')} ${escapeHtml(r.name)}</span>
+                            <span class="font-semibold text-slate-700 inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0 ${cObj.dot}"></span>${escapeHtml(r.name)}</span>
                             <span class="text-slate-500 tabular-nums">${formatVND(r.totalSpent)} / ${formatVND(r.allocatedAmount)}</span>
                           </div>
                           <div class="space-y-1">
@@ -1298,18 +1293,19 @@
 
                     <div class="divide-y divide-slate-100">
                       ${nonSavingsRoots
-                        .map(
-                          (r) => `
+                        .map((r) => {
+                          const cObj = JAR_COLORS.find((c) => c.id === r.color) || JAR_COLORS[0];
+                          return `
                         <div class="py-2 flex items-center justify-between text-sm">
                           <div>
-                            <span class="font-semibold text-slate-700">${escapeHtml(r.icon || '🫧')} ${escapeHtml(r.name)}</span>
-                            <span class="block text-xs text-slate-400 tabular-nums">Ngân sách ${formatVND(r.allocatedAmount)} • Đã chi ${formatVND(r.totalSpent)}</span>
+                            <span class="font-semibold text-slate-700 inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full shrink-0 ${cObj.dot}"></span>${escapeHtml(r.name)}</span>
+                            <span class="block text-xs text-slate-400 tabular-nums pl-4.5">Ngân sách ${formatVND(r.allocatedAmount)} • Đã chi ${formatVND(r.totalSpent)}</span>
                           </div>
                           <span class="font-bold tabular-nums ${r.remaining > 0 ? 'text-emerald-600' : 'text-slate-400'}">
                             ${r.remaining > 0 ? '+' + formatVND(r.remaining) : '0đ'}
                           </span>
-                        </div>`
-                        )
+                        </div>`;
+                        })
                         .join('')}
                     </div>
 
@@ -1477,7 +1473,7 @@
                     ${flatJars
                       .map(
                         (j) =>
-                          `<option value="${j.id}" ${(ui.modal.draftJarId || selectedJarId) === j.id ? 'selected' : ''}>${'— '.repeat(j.depth)}${escapeHtml(j.icon || '🫧')} ${escapeHtml(j.name)} (Còn ${formatVND(j.remaining)})</option>`
+                          `<option value="${j.id}" ${(ui.modal.draftJarId || selectedJarId) === j.id ? 'selected' : ''}>${'— '.repeat(j.depth)}${escapeHtml(j.name)} (Còn ${formatVND(j.remaining)})</option>`
                       )
                       .join('')}
                   </select>
@@ -1504,7 +1500,7 @@
             </div>
           `;
         } else if (ui.modal.type === 'jar') {
-          const { editingJar, parentId, selectedIcon, selectedColor, error } = ui.modal;
+          const { editingJar, parentId, selectedColor, error } = ui.modal;
           const parentNode = parentId ? derived.tree.computedMap[parentId] : null;
           const currentAmt = editingJar ? editingJar.allocatedAmount : 0;
           const maxAllowed = parentNode ? parentNode.unassignedInJar + currentAmt : derived.stats.unallocated + currentAmt;
@@ -1542,19 +1538,6 @@
                 </div>
 
                 <div>
-                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Biểu tượng</label>
-                  <div class="flex flex-wrap gap-1.5">
-                    ${JAR_ICONS.map(
-                      (ic) => `
-                      <button type="button" onclick="MJ.pickJarIcon('${ic}')"
-                        class="w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition ${
-                          selectedIcon === ic ? 'bg-sky-100 border-sky-400 scale-105' : 'bg-slate-50 border-slate-200'
-                        }">${ic}</button>`
-                    ).join('')}
-                  </div>
-                </div>
-
-                <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1.5">Màu sắc</label>
                   <div class="flex flex-wrap gap-2">
                     ${JAR_COLORS.map(
@@ -1581,11 +1564,12 @@
             const txs = derived.activeTxs.filter(
               (t) => t.type === 'expense' && descIds.includes(t.jarId) && (!q || (t.title || '').toLowerCase().includes(q))
             );
+            const cObj = JAR_COLORS.find((c) => c.id === jarNode.color) || JAR_COLORS[0];
             content = `
               <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-6 shadow-xl border border-sky-100 max-h-[88vh] flex flex-col">
                 <div class="flex items-center justify-between mb-3">
                   <div>
-                    <h3 class="text-lg font-extrabold text-slate-800">${escapeHtml(jarNode.icon || '🫧')} ${escapeHtml(jarNode.name)}</h3>
+                    <h3 class="text-lg font-extrabold text-slate-800 inline-flex items-center gap-2"><span class="w-3 h-3 rounded-full shrink-0 ${cObj.dot}"></span>${escapeHtml(jarNode.name)}</h3>
                     <p class="text-xs text-slate-500 tabular-nums">
                       Đã tiêu ${formatVND(jarNode.totalSpent)} / ${formatVND(jarNode.allocatedAmount)} • Còn <strong class="text-sky-600">${formatVND(jarNode.remaining)}</strong>
                     </p>
@@ -1934,7 +1918,6 @@
             periodId,
             parentId: null,
             name: 'Tiết kiệm',
-            icon: '🐷',
             color: 'pink',
             allocatedAmount: 0,
             isSavings: true,
@@ -1944,17 +1927,16 @@
 
           if (starter) {
             [
-              { name: 'Sinh hoạt thiết yếu', icon: '🏠', color: 'sky' },
-              { name: 'Tự thưởng', icon: '☕', color: 'rose' },
-              { name: 'Makeup & Chăm sóc', icon: '💄', color: 'violet' },
-              { name: 'Dự trù phát sinh', icon: '🛡️', color: 'teal' },
+              { name: 'Sinh hoạt thiết yếu', color: 'sky' },
+              { name: 'Tự thưởng', color: 'rose' },
+              { name: 'Makeup & Chăm sóc', color: 'violet' },
+              { name: 'Dự trù phát sinh', color: 'teal' },
             ].forEach((t, i) => {
               data.jars.push({
                 id: generateId(),
                 periodId,
                 parentId: null,
                 name: t.name,
-                icon: t.icon,
                 color: t.color,
                 allocatedAmount: 0,
                 isSavings: false,
@@ -2020,17 +2002,9 @@
             type: 'jar',
             editingJar,
             parentId: parentId || null,
-            selectedIcon: editingJar?.icon || '🫧',
             selectedColor: editingJar?.color || 'sky',
             error: '',
           };
-          renderModal();
-        },
-        pickJarIcon(ic) {
-          if (ui.modal?.type !== 'jar') return;
-          ui.modal.draftName = document.getElementById('jar-name')?.value || '';
-          ui.modal.draftAmount = document.getElementById('jar-amount')?.value || '';
-          ui.modal.selectedIcon = ic;
           renderModal();
         },
         pickJarColor(col) {
@@ -2047,7 +2021,7 @@
         async submitJar(e) {
           e.preventDefault();
           const derived = getDerived();
-          const { editingJar, parentId, selectedIcon, selectedColor } = ui.modal;
+          const { editingJar, parentId, selectedColor } = ui.modal;
           const name = document.getElementById('jar-name').value.trim();
           const allocatedAmount = parseVND(document.getElementById('jar-amount').value);
 
@@ -2074,7 +2048,6 @@
           if (editingJar) {
             editingJar.name = name;
             editingJar.allocatedAmount = allocatedAmount;
-            editingJar.icon = selectedIcon;
             editingJar.color = selectedColor;
           } else {
             const siblings = derived.activeJars.filter((j) => (j.parentId || null) === (parentId || null));
@@ -2083,7 +2056,6 @@
               periodId: derived.activePeriod.id,
               parentId: parentId || null,
               name,
-              icon: selectedIcon,
               color: selectedColor,
               allocatedAmount,
               isSavings: false,
@@ -2387,7 +2359,6 @@
               periodId: newPeriodId,
               parentId: null,
               name: 'Tiết kiệm',
-              icon: '🐷',
               color: 'pink',
               allocatedAmount: 0,
               isSavings: true,
