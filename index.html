@@ -608,27 +608,27 @@
       }
 
       // ======================================================================
-      // 7. RENDERING: MAIN LAYOUT & VIEWS
+      // 7. RENDERING: MAIN VIEWS (SYNC BADGE, CREATE PERIOD, DASHBOARD, ETC.)
       // ======================================================================
       function renderSyncBadge() {
-        if (ui.syncStatus === 'syncing') {
-          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-600 bg-sky-50 px-2.5 py-1 rounded-full border border-sky-100"><span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>Đang đồng bộ...</span>`;
-        }
         if (ui.syncStatus === 'synced') {
-          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đám mây${ui.lastSyncedAt ? ' ' + ui.lastSyncedAt : ''}</span>`;
+          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã đồng bộ${ui.lastSyncedAt ? ' (' + escapeHtml(ui.lastSyncedAt) + ')' : ''}</span>`;
+        }
+        if (ui.syncStatus === 'syncing') {
+          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>Đang đồng bộ...</span>`;
         }
         if (ui.syncStatus === 'error') {
-          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-100"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Lỗi đồng bộ</span>`;
+          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Lỗi đồng bộ</span>`;
         }
-        return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200/70"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Lưu trên máy</span>`;
+        return `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Lưu trên máy</span>`;
       }
 
-      function renderStatCard(label, value, sub, accent, extraCls = '') {
+      function renderStatCard(label, value, sub = '', dotClass = 'bg-sky-400', extraClass = '') {
         return `
-          <div class="bg-white/95 border border-sky-100/80 rounded-2xl p-3.5 sm:p-4 shadow-xs ${extraCls}">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="bg-white/95 backdrop-blur-md border border-sky-100/80 rounded-2xl p-3.5 sm:p-4 shadow-xs ${extraClass}">
+            <div class="flex items-center justify-between gap-2 mb-2">
               <span class="text-xs font-medium text-slate-500 truncate">${escapeHtml(label)}</span>
-              <span class="w-2.5 h-2.5 rounded-full shrink-0 ${accent}"></span>
+              <span class="w-2.5 h-2.5 rounded-full shrink-0 ${dotClass}" aria-hidden="true"></span>
             </div>
             <div class="text-base sm:text-lg font-extrabold text-slate-800 tabular-nums truncate">${escapeHtml(value)}</div>
             ${sub ? `<div class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(sub)}</div>` : ''}
@@ -637,15 +637,15 @@
       }
 
       function renderCreatePeriodView() {
-        const def = getDefaultCycleDates(data.settings.cycleStartDay);
+        const defaultCycle = getDefaultCycleDates(data.settings.cycleStartDay);
         return `
           <div class="max-w-xl mx-auto mt-4">
-            <div class="bg-white/95 border border-sky-100 rounded-3xl p-6 sm:p-8 shadow-sm">
+            <div class="bg-white/95 backdrop-blur-md border border-sky-100 rounded-3xl p-6 sm:p-8 shadow-sm">
               <div class="flex items-center gap-3 mb-2">
-                ${SVG.fish('w-12 h-12')}
+                ${SVG.fish('w-12 h-12 shrink-0')}
                 <div>
                   <h2 class="text-xl font-extrabold text-slate-800">Bắt đầu kỳ ngân sách mới</h2>
-                  <p class="text-sm text-slate-500">Nhập tổng số tiền hiện có để chia vào các hũ ngân sách.</p>
+                  <p class="text-sm text-slate-500">Nhập tổng số tiền hiện có để bắt đầu chia vào các hũ ngân sách.</p>
                 </div>
               </div>
 
@@ -655,40 +655,40 @@
                   <div class="relative">
                     <input id="cp-budget" type="text" inputmode="numeric" placeholder="VD: 5.700.000"
                       oninput="this.value = MJ.fmtInput(this.value)"
-                      class="w-full px-4 py-3.5 pr-12 rounded-2xl border border-sky-200 focus:border-sky-400 outline-none text-lg font-bold text-sky-700 tabular-nums" required />
+                      class="w-full px-4 py-3.5 pr-12 rounded-2xl border border-sky-200 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 outline-none text-lg font-bold text-sky-700 tabular-nums" required />
                     <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">đ</span>
                   </div>
                 </div>
 
                 <div>
                   <label class="block text-sm font-semibold text-slate-700 mb-1.5">Tên kỳ ngân sách</label>
-                  <input id="cp-name" type="text" value="${escapeHtml(def.name)}"
+                  <input id="cp-name" type="text" value="${escapeHtml(defaultCycle.name)}"
                     class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">Ngày bắt đầu</label>
-                    <input id="cp-start" type="date" value="${def.startDate}"
+                    <input id="cp-start" type="date" value="${defaultCycle.startDate}"
                       class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
                   </div>
                   <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">Ngày kết thúc</label>
-                    <input id="cp-end" type="date" value="${def.endDate}"
+                    <input id="cp-end" type="date" value="${defaultCycle.endDate}"
                       class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
                   </div>
                 </div>
 
                 <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-sky-50/70 border border-sky-100 cursor-pointer">
-                  <input id="cp-starter" type="checkbox" checked class="mt-1 rounded text-sky-500" />
+                  <input id="cp-starter" type="checkbox" checked class="mt-1 rounded text-sky-500 focus:ring-sky-400" />
                   <div class="text-xs text-slate-600 leading-relaxed">
                     <span class="font-semibold text-slate-800 block">Tạo sẵn khung 4 hũ gợi ý (kèm hũ Tiết kiệm)</span>
-                    Các hũ bắt đầu ở 0đ để bạn tự phân bổ, sửa tên, thêm nhánh con hoặc xóa tùy ý.
+                    Các hũ bắt đầu với số tiền 0đ để bạn tự phân bổ, sửa tên, thêm nhánh con hoặc xóa tùy ý.
                   </div>
                 </label>
 
                 <button type="submit"
-                  class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-pink-400 hover:from-sky-600 hover:to-pink-500 text-white font-bold shadow-md transition">
+                  class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-pink-400 hover:from-sky-600 hover:to-pink-500 text-white font-bold shadow-md shadow-sky-200/70 transition">
                   Tiếp tục phân bổ ngân sách →
                 </button>
               </form>
@@ -697,80 +697,177 @@
         `;
       }
 
-      function renderDashboardJarCard(jarNode) {
+      function renderDashboardJarCard(jarNode, activeTxs, computedMap) {
         const hasChildren = jarNode.children && jarNode.children.length > 0;
         const isExpanded = !!ui.expandedJars[jarNode.id];
         const alert = getAlertStatus(jarNode, data.settings);
         const colorObj = JAR_COLORS.find((c) => c.id === jarNode.color) || JAR_COLORS[0];
 
+        // Lấy danh sách các khoản chi tiêu của hũ (và toàn bộ nhánh con nếu là hũ cha)
+        const descIds = getDescendantIds(jarNode);
+        const allJarExpenses = activeTxs
+          .filter((t) => t.type === 'expense' && descIds.includes(t.jarId))
+          .sort((a, b) => {
+            const dCmp = (b.transactionDate || '').localeCompare(a.transactionDate || '');
+            return dCmp !== 0 ? dCmp : (b.createdAt || '').localeCompare(a.createdAt || '');
+          });
+        const expenseCount = allJarExpenses.length;
+
+        const renderExpenseRow = (tx, showSubJarBadge) => {
+          const subJarName =
+            showSubJarBadge && tx.jarId !== jarNode.id && computedMap[tx.jarId]
+              ? computedMap[tx.jarId].name
+              : '';
+          return `
+            <div class="py-2.5 px-3 flex items-center justify-between gap-2 hover:bg-sky-50/60 rounded-xl transition">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-sm text-slate-800 truncate">${escapeHtml(tx.title)}</span>
+                  ${
+                    subJarName
+                      ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-600 border border-sky-100">${escapeHtml(subJarName)}</span>`
+                      : ''
+                  }
+                </div>
+                <div class="text-xs text-slate-400 mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                  <span>${formatDateVN(tx.transactionDate)}</span>
+                  ${tx.note ? `<span class="italic text-slate-400 truncate max-w-[220px]">"${escapeHtml(tx.note)}"</span>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="font-bold text-sm text-rose-600 tabular-nums mr-1">-${formatVND(tx.amount)}</span>
+                <button onclick="event.stopPropagation(); MJ.openExpenseModal('${tx.id}', '')"
+                  class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-100/70 transition" title="Sửa khoản chi">
+                  ${SVG.edit('w-3.5 h-3.5')}
+                </button>
+                <button onclick="event.stopPropagation(); MJ.confirmDeleteExpense('${tx.id}')"
+                  class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-100/70 transition" title="Xóa & hoàn tiền">
+                  ${SVG.trash('w-3.5 h-3.5')}
+                </button>
+              </div>
+            </div>
+          `;
+        };
+
         return `
           <div class="bg-white/95 rounded-2xl border transition ${
             jarNode.depth === 0
-              ? 'border-sky-100 shadow-xs p-4'
-              : 'border-slate-100 bg-slate-50/60 p-3 mt-2 ml-3 sm:ml-6'
+              ? 'border-sky-100 hover:border-sky-200 shadow-xs hover:shadow-sm p-4'
+              : 'border-slate-100 hover:border-sky-200 bg-slate-50/60 p-3 mt-2 ml-3 sm:ml-6'
           }">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                ${
-                  hasChildren
-                    ? `<button onclick="MJ.toggleExpand('${jarNode.id}')" class="p-1 rounded-lg hover:bg-sky-50 text-slate-500" title="Mở/thu gọn nhánh con">
-                        ${isExpanded ? SVG.chevronDown('w-4 h-4') : SVG.chevronRight('w-4 h-4')}
-                      </button>`
-                    : `<span class="w-6 shrink-0"></span>`
-                }
-                <span class="w-3 h-3 rounded-full shrink-0 ${colorObj.dot}" aria-hidden="true"></span>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <h4 class="font-bold text-slate-800 text-sm sm:text-base truncate">${escapeHtml(jarNode.name)}</h4>
-                    ${jarNode.isSavings ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">Tiết kiệm</span>` : ''}
-                    ${alert.level !== 'safe' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${alert.badgeClass}">${escapeHtml(alert.label)}</span>` : ''}
+            <!-- Vùng tiêu đề bấm được để mở rộng / thu gọn -->
+            <div onclick="MJ.toggleExpand('${jarNode.id}')" class="cursor-pointer select-none">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="p-1 rounded-lg text-slate-400 transition-transform duration-200 ${isExpanded ? 'rotate-90 text-sky-600' : ''}">
+                    ${SVG.chevronRight('w-4 h-4')}
+                  </span>
+                  <span class="w-3 h-3 rounded-full shrink-0 ${colorObj.dot}" aria-hidden="true"></span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h4 class="font-bold text-slate-800 text-sm sm:text-base truncate">${escapeHtml(jarNode.name)}</h4>
+                      ${jarNode.isSavings ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">Tiết kiệm</span>` : ''}
+                      ${alert.level !== 'safe' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${alert.badgeClass}">${escapeHtml(alert.label)}</span>` : ''}
+                    </div>
+                    <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+                      <span>Ngân sách: ${formatVND(jarNode.allocatedAmount)}</span>
+                      <span>Đã tiêu: ${formatVND(jarNode.totalSpent)}</span>
+                      ${expenseCount > 0 ? `<span class="text-pink-600 font-medium">${expenseCount} khoản chi</span>` : ''}
+                      ${hasChildren ? `<span class="text-sky-600">${jarNode.children.length} nhánh con</span>` : ''}
+                    </div>
                   </div>
-                  <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
-                    <span>Ngân sách: ${formatVND(jarNode.allocatedAmount)}</span>
-                    <span>Đã tiêu: ${formatVND(jarNode.totalSpent)}</span>
-                    ${hasChildren ? `<span class="text-sky-600">${jarNode.children.length} nhánh con</span>` : ''}
+                </div>
+
+                <div class="flex items-center gap-1.5 ml-auto">
+                  <div class="text-right mr-1">
+                    <div class="text-[11px] text-slate-400">Còn lại</div>
+                    <div class="text-sm sm:text-base font-extrabold tabular-nums ${alert.textClass}">${formatVND(jarNode.remaining)}</div>
                   </div>
+                  <button onclick="event.stopPropagation(); MJ.openExpenseModal('', '${jarNode.id}')" class="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600 transition" title="Thêm chi tiêu">
+                    ${SVG.plus('w-4 h-4')}
+                  </button>
+                  <button onclick="event.stopPropagation(); MJ.openJarHistoryModal('${jarNode.id}')" class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 transition" title="Xem lịch sử đầy đủ">
+                    ${SVG.history('w-4 h-4')}
+                  </button>
+                  ${
+                    !jarNode.isSavings
+                      ? `<button onclick="event.stopPropagation(); MJ.openJarModal(null, '${jarNode.id}')" class="p-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 transition" title="Thêm nhánh con">
+                          ${SVG.folderPlus('w-4 h-4')}
+                        </button>`
+                      : ''
+                  }
                 </div>
               </div>
 
-              <div class="flex items-center gap-1.5 ml-auto">
-                <div class="text-right mr-1">
-                  <div class="text-[11px] text-slate-400">Còn lại</div>
-                  <div class="text-sm sm:text-base font-extrabold tabular-nums ${alert.textClass}">${formatVND(jarNode.remaining)}</div>
+              <div class="mt-3 pl-8">
+                <div class="flex justify-between text-[11px] text-slate-400 mb-1 tabular-nums">
+                  <span>Đã sử dụng ${jarNode.usedPct}%</span>
+                  ${jarNode.transferIn > 0 ? `<span class="text-pink-600">+${formatVND(jarNode.transferIn)} chuyển quỹ</span>` : ''}
                 </div>
-                <button onclick="MJ.openExpenseModal('', '${jarNode.id}')" class="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600" title="Thêm chi tiêu">
-                  ${SVG.plus('w-4 h-4')}
-                </button>
-                <button onclick="MJ.openJarHistoryModal('${jarNode.id}')" class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600" title="Lịch sử hũ">
-                  ${SVG.history('w-4 h-4')}
-                </button>
-                ${
-                  !jarNode.isSavings
-                    ? `<button onclick="MJ.openJarModal(null, '${jarNode.id}')" class="p-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600" title="Thêm nhánh con">
-                        ${SVG.folderPlus('w-4 h-4')}
-                      </button>`
-                    : ''
-                }
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300 ${alert.barColor}" style="width: ${Math.min(jarNode.usedPct, 100)}%"></div>
+                </div>
               </div>
             </div>
 
-            <div class="mt-3 pl-8">
-              <div class="flex justify-between text-[11px] text-slate-400 mb-1 tabular-nums">
-                <span>Đã sử dụng ${jarNode.usedPct}%</span>
-                ${jarNode.transferIn > 0 ? `<span class="text-pink-600">+${formatVND(jarNode.transferIn)} chuyển quỹ</span>` : ''}
-              </div>
-              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full rounded-full transition-all duration-300 ${alert.barColor}" style="width: ${Math.min(jarNode.usedPct, 100)}%"></div>
-              </div>
-            </div>
-
-            ${hasChildren && isExpanded ? `<div class="mt-2">${jarNode.children.map(renderDashboardJarCard).join('')}</div>` : ''}
+            <!-- Nội dung mở rộng: Nhánh con & Danh sách các món đã mua -->
+            ${
+              isExpanded
+                ? `<div class="mt-3 pt-3 border-t border-sky-100/80 animate-fade-in">
+                    ${
+                      hasChildren
+                        ? `
+                          <div class="space-y-1">
+                            ${jarNode.children.map((c) => renderDashboardJarCard(c, activeTxs, computedMap)).join('')}
+                          </div>
+                          ${
+                            allJarExpenses.length > 0
+                              ? `<div class="mt-3 pt-3 border-t border-slate-100 pl-2 sm:pl-6">
+                                  <div class="flex items-center justify-between mb-1.5 px-2">
+                                    <span class="text-xs font-bold text-slate-600">Tất cả khoản chi trong "${escapeHtml(jarNode.name)}" (${allJarExpenses.length})</span>
+                                    <button onclick="event.stopPropagation(); MJ.openExpenseModal('', '${jarNode.id}')" class="text-xs font-semibold text-sky-600 hover:underline">+ Ghi chi tiêu</button>
+                                  </div>
+                                  <div class="bg-white/80 rounded-2xl border border-slate-100 divide-y divide-slate-100">
+                                    ${allJarExpenses.map((tx) => renderExpenseRow(tx, true)).join('')}
+                                  </div>
+                                </div>`
+                              : `<div class="mt-3 pl-4 sm:pl-8 flex items-center justify-between text-xs text-slate-400">
+                                  <span>Chưa có khoản chi nào trong hũ này.</span>
+                                  <button onclick="event.stopPropagation(); MJ.openExpenseModal('', '${jarNode.id}')" class="font-semibold text-sky-600 hover:underline">+ Ghi chi tiêu vào hũ này</button>
+                                </div>`
+                          }
+                        `
+                        : `
+                          <div class="pl-2 sm:pl-6">
+                            ${
+                              allJarExpenses.length === 0
+                                ? `<div class="py-3 px-3 rounded-2xl bg-slate-50/80 border border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                                    <span>Chưa có khoản chi nào trong hũ này.</span>
+                                    <button onclick="event.stopPropagation(); MJ.openExpenseModal('', '${jarNode.id}')"
+                                      class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold transition">
+                                      + Ghi chi tiêu vào hũ này
+                                    </button>
+                                  </div>`
+                                : `<div class="flex items-center justify-between mb-1.5 px-2">
+                                    <span class="text-xs font-bold text-slate-600">Các món đã mua (${allJarExpenses.length})</span>
+                                    <button onclick="event.stopPropagation(); MJ.openExpenseModal('', '${jarNode.id}')" class="text-xs font-semibold text-sky-600 hover:underline">+ Ghi chi tiêu</button>
+                                  </div>
+                                  <div class="bg-white/80 rounded-2xl border border-slate-100 divide-y divide-slate-100">
+                                    ${allJarExpenses.map((tx) => renderExpenseRow(tx, false)).join('')}
+                                  </div>`
+                            }
+                          </div>
+                        `
+                    }
+                  </div>`
+                : ''
+            }
           </div>
         `;
       }
 
       function renderDashboard(derived) {
-        const { activePeriod, stats, totalSavingsAccumulated, tree } = derived;
+        const { activePeriod, stats, totalSavingsAccumulated, tree, activeTxs } = derived;
         const barColor =
           stats.usedPct > data.settings.dangerPct
             ? 'bg-gradient-to-r from-rose-400 to-rose-500'
@@ -825,7 +922,7 @@
               ${
                 tree.roots.length === 0
                   ? `<div class="bg-white rounded-3xl p-8 text-center border border-sky-100 text-slate-500 text-sm">Chưa có hũ tiền nào. Hãy vào mục <strong>Hũ & Phân bổ</strong> để tạo hũ mới.</div>`
-                  : `<div class="space-y-3">${tree.roots.map(renderDashboardJarCard).join('')}</div>`
+                  : `<div class="space-y-3">${tree.roots.map((r) => renderDashboardJarCard(r, activeTxs, tree.computedMap)).join('')}</div>`
               }
             </div>
           </div>
