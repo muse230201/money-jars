@@ -1,0 +1,2528 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Money Jars – Quản Lý Tài Chính Cá Nhân</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes mjShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .mj-shake {
+      animation: mjShake 0.4s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-sky-50 via-white to-pink-50 text-slate-800 min-h-screen selection:bg-sky-200">
+  <!-- Subtle Ocean Pastel Bubbles Background -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0 opacity-45" aria-hidden="true">
+    <svg class="absolute -top-8 -right-8 w-64 h-64 text-sky-200" viewBox="0 0 200 200" fill="none">
+      <circle cx="120" cy="70" r="36" fill="currentColor" fill-opacity="0.35" />
+      <circle cx="70" cy="115" r="20" fill="#FBCFE8" fill-opacity="0.45" />
+      <circle cx="145" cy="135" r="12" fill="currentColor" fill-opacity="0.5" />
+    </svg>
+    <svg class="absolute bottom-12 -left-10 w-56 h-56 text-pink-200" viewBox="0 0 200 200" fill="none">
+      <circle cx="70" cy="120" r="34" fill="currentColor" fill-opacity="0.35" />
+      <circle cx="125" cy="80" r="16" fill="#BAE6FD" fill-opacity="0.5" />
+    </svg>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 max-w-sm pointer-events-none"></div>
+
+  <!-- Main App Root -->
+  <div id="app" class="relative z-10 min-h-screen"></div>
+
+  <!-- Modal Root -->
+  <div id="modal-root"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ======================================================================
+      // 1. CONSTANTS & DEFAULTS
+      // ======================================================================
+      const FIXED_PIN = '688623';
+      const STORAGE_KEY = 'money_jars_688623_v1';
+      const UNLOCK_SESSION_KEY = 'mj_688623_unlocked';
+
+      const DEFAULT_SETTINGS = {
+        cycleStartDay: 10,
+        warningPct: 70,
+        dangerPct: 80,
+        allowOverspend: false,
+      };
+
+      const JAR_COLORS = [
+        { id: 'sky', bg: 'bg-sky-100', text: 'text-sky-700', border: 'border-sky-200' },
+        { id: 'pink', bg: 'bg-pink-100', text: 'text-pink-700', border: 'border-pink-200' },
+        { id: 'teal', bg: 'bg-teal-100', text: 'text-teal-700', border: 'border-teal-200' },
+        { id: 'violet', bg: 'bg-violet-100', text: 'text-violet-700', border: 'border-violet-200' },
+        { id: 'amber', bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200' },
+        { id: 'rose', bg: 'bg-rose-100', text: 'text-rose-700', border: 'border-rose-200' },
+        { id: 'emerald', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200' },
+        { id: 'indigo', bg: 'bg-indigo-100', text: 'text-indigo-700', border: 'border-indigo-200' },
+      ];
+
+      const JAR_ICONS = ['🫧', '🐠', '💄', '🍜', '☕', '🛍️', '🏠', '🚗', '💊', '🎁', '📚', '🎬', '🛡️', '🐷', '🌸', '✨'];
+
+      // ======================================================================
+      // 2. INLINE SVG ICONS
+      // ======================================================================
+      const SVG = {
+        fish: (cls = 'w-9 h-9') => `
+          <svg viewBox="0 0 64 64" fill="none" class="${cls}" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" fill="url(#oceanGrad)" />
+            <path d="M46 32C46 24.5 38.5 19 29 19C20.5 19 15 25 14 32C15 39 20.5 45 29 45C38.5 45 46 39.5 46 32Z" fill="#F9A8D4" />
+            <path d="M44 32L54 23V41L44 32Z" fill="#F472B6" />
+            <path d="M27 21C30 16 35 16 36 20" fill="#F472B6" />
+            <circle cx="22" cy="29" r="2.6" fill="#1E293B" />
+            <circle cx="21.2" cy="28.2" r="0.9" fill="#FFFFFF" />
+            <path d="M18 35C20 36.8 23 36.8 25 35" stroke="#BE185D" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="11" cy="20" r="2.2" fill="#FFFFFF" fill-opacity="0.85" />
+            <circle cx="15" cy="14" r="1.4" fill="#FFFFFF" fill-opacity="0.7" />
+            <defs>
+              <linearGradient id="oceanGrad" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#BAE6FD" />
+                <stop offset="1" stop-color="#FCE7F3" />
+              </linearGradient>
+            </defs>
+          </svg>`,
+        lock: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+        plus: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+        dashboard: (cls = 'w-5 h-5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
+        pie: (cls = 'w-5 h-5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>`,
+        history: (cls = 'w-5 h-5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
+        settings: (cls = 'w-5 h-5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+        chevronDown: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+        chevronRight: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+        edit: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+        trash: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+        arrowUp: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`,
+        arrowDown: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+        folderPlus: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`,
+        x: (cls = 'w-5 h-5') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+        cloud: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+        refresh: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>`,
+        calendar: (cls = 'w-4 h-4') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>`,
+      };
+
+      // ======================================================================
+      // 3. UTILITIES (INTEGER VND, VN DATES, ESCAPING)
+      // ======================================================================
+      function generateId() {
+        if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+        return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatVND(amount) {
+        const num = Math.round(Number(amount) || 0);
+        const abs = Math.abs(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return (num < 0 ? '-' : '') + abs + 'đ';
+      }
+
+      function formatInputVND(val) {
+        const digits = String(val || '').replace(/\D/g, '');
+        if (!digits) return '';
+        return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+
+      function parseVND(str) {
+        const digits = String(str || '').replace(/\D/g, '');
+        return digits ? parseInt(digits, 10) : 0;
+      }
+
+      function formatDateVN(isoDate) {
+        if (!isoDate) return '';
+        const parts = String(isoDate).split('T')[0].split('-');
+        if (parts.length !== 3) return isoDate;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function getTodayISO() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function getDefaultCycleDates(cycleStartDay = 10, refDate = new Date()) {
+        const day = Math.min(Math.max(parseInt(cycleStartDay, 10) || 10, 1), 28);
+        let startYear = refDate.getFullYear();
+        let startMonth = refDate.getMonth();
+        if (refDate.getDate() < day) {
+          startMonth -= 1;
+          if (startMonth < 0) {
+            startMonth = 11;
+            startYear -= 1;
+          }
+        }
+        const startDate = new Date(startYear, startMonth, day);
+        let endYear = startYear;
+        let endMonth = startMonth + 1;
+        if (endMonth > 11) {
+          endMonth = 0;
+          endYear += 1;
+        }
+        const endDate = new Date(endYear, endMonth, day - 1);
+        const toISO = (d) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const startISO = toISO(startDate);
+        const endISO = toISO(endDate);
+        return {
+          startDate: startISO,
+          endDate: endISO,
+          name: `Kỳ ${formatDateVN(startISO)} – ${formatDateVN(endISO)}`,
+        };
+      }
+
+      function getNowHHMM() {
+        const now = new Date();
+        return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      }
+
+      // ======================================================================
+      // 4. APPLICATION STATE & STORAGE / CLOUD SYNC
+      // ======================================================================
+      let data = {
+        settings: { ...DEFAULT_SETTINGS },
+        periods: [],
+        jars: [],
+        transactions: [],
+        cloudUrl: '',
+      };
+
+      const ui = {
+        unlocked: (() => {
+          try {
+            return sessionStorage.getItem(UNLOCK_SESSION_KEY) === 'true';
+          } catch {
+            return false;
+          }
+        })(),
+        pinInput: '',
+        pinError: '',
+        pinShaking: false,
+        activeTab: 'dashboard',
+        expandedJars: {},
+        syncStatus: 'local', // 'local' | 'syncing' | 'synced' | 'error'
+        lastSyncedAt: '',
+        editingTotalBudget: false,
+        // History & Reports filters
+        historySubTab: 'history', // 'history' | 'reports'
+        filterPeriod: 'ACTIVE',
+        filterJar: 'ALL',
+        filterType: 'ALL',
+        filterSearch: '',
+        reportPeriodId: 'ACTIVE',
+        // Active modal
+        modal: null,
+        submitting: false,
+      };
+
+      function loadLocalData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            data = {
+              settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+              periods: Array.isArray(parsed.periods) ? parsed.periods : [],
+              jars: Array.isArray(parsed.jars) ? parsed.jars : [],
+              transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+              cloudUrl: typeof parsed.cloudUrl === 'string' ? parsed.cloudUrl : '',
+            };
+          }
+        } catch (err) {
+          console.error('Failed to load localStorage:', err);
+        }
+      }
+
+      function cleanCloudEndpoint(url) {
+        const trimmed = String(url || '').trim().replace(/\/+$/, '');
+        if (!trimmed) return '';
+        if (!/^https?:\/\//i.test(trimmed)) return '';
+        return trimmed + '/money_jars_688623.json';
+      }
+
+      async function saveData(skipCloud = false) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (err) {
+          showToast('Không thể lưu vào bộ nhớ trình duyệt.', 'error');
+        }
+        const endpoint = cleanCloudEndpoint(data.cloudUrl);
+        if (endpoint && !skipCloud) {
+          ui.syncStatus = 'syncing';
+          render();
+          try {
+            const res = await fetch(endpoint, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                settings: data.settings,
+                periods: data.periods,
+                jars: data.jars,
+                transactions: data.transactions,
+                updatedAt: new Date().toISOString(),
+              }),
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            ui.syncStatus = 'synced';
+            ui.lastSyncedAt = getNowHHMM();
+          } catch (err) {
+            console.error('Cloud PUT error:', err);
+            ui.syncStatus = 'error';
+            showToast('Lỗi đồng bộ đám mây (đã lưu trên máy).', 'error');
+          }
+          render();
+        }
+      }
+
+      async function pullFromCloud(silent = false) {
+        const endpoint = cleanCloudEndpoint(data.cloudUrl);
+        if (!endpoint) {
+          ui.syncStatus = 'local';
+          if (!silent) showToast('Chưa cấu hình URL Firebase Realtime Database.', 'error');
+          return;
+        }
+        ui.syncStatus = 'syncing';
+        render();
+        try {
+          const res = await fetch(endpoint, { method: 'GET' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const remote = await res.json();
+          if (remote && typeof remote === 'object' && Array.isArray(remote.periods)) {
+            data.settings = { ...DEFAULT_SETTINGS, ...(remote.settings || {}) };
+            data.periods = remote.periods || [];
+            data.jars = remote.jars || [];
+            data.transactions = remote.transactions || [];
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          } else if (data.periods.length > 0) {
+            // Cloud trống nhưng máy đang có dữ liệu -> đẩy lên cloud
+            await saveData(false);
+            return;
+          }
+          ui.syncStatus = 'synced';
+          ui.lastSyncedAt = getNowHHMM();
+          if (!silent) showToast('Đã đồng bộ dữ liệu đám mây thành công!');
+        } catch (err) {
+          console.error('Cloud GET error:', err);
+          ui.syncStatus = 'error';
+          if (!silent) showToast('Không thể kết nối đám mây. Kiểm tra lại URL & Rules Firebase.', 'error');
+        }
+        render();
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = `animate-fade-in mb-2 flex items-center gap-2 px-4 py-3 rounded-2xl shadow-lg border text-sm font-medium pointer-events-auto ${
+          type === 'error'
+            ? 'bg-rose-50 text-rose-800 border-rose-200'
+            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        }`;
+        el.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.remove();
+        }, 3200);
+      }
+
+      // ======================================================================
+      // 5. CORE FINANCIAL ENGINE (LEDGER AS SINGLE SOURCE OF TRUTH)
+      // ======================================================================
+      function buildJarTreeAndStats(periodJars, periodTxs) {
+        const directSpentMap = {};
+        const transferOutMap = {};
+        const transferInMap = {};
+
+        for (const tx of periodTxs) {
+          const amt = Math.round(Number(tx.amount) || 0);
+          if (tx.type === 'expense' && tx.jarId) {
+            directSpentMap[tx.jarId] = (directSpentMap[tx.jarId] || 0) + amt;
+          } else if (tx.type === 'transfer') {
+            if (tx.jarId) transferOutMap[tx.jarId] = (transferOutMap[tx.jarId] || 0) + amt;
+            if (tx.targetJarId) transferInMap[tx.targetJarId] = (transferInMap[tx.targetJarId] || 0) + amt;
+          }
+        }
+
+        const byParent = {};
+        for (const j of periodJars) {
+          const pKey = j.parentId || 'ROOT';
+          if (!byParent[pKey]) byParent[pKey] = [];
+          byParent[pKey].push(j);
+        }
+        Object.keys(byParent).forEach((k) => {
+          byParent[k].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+        });
+
+        const computedMap = {};
+        function computeNode(jar, depth = 0, pathNames = []) {
+          const currentPath = [...pathNames, jar.name];
+          const children = (byParent[jar.id] || []).map((c) => computeNode(c, depth + 1, currentPath));
+          const allocated = Math.round(Number(jar.allocatedAmount) || 0);
+          const childrenAllocated = children.reduce((s, c) => s + c.allocatedAmount, 0);
+          const unassignedInJar = allocated - childrenAllocated;
+          const directSpent = directSpentMap[jar.id] || 0;
+          const childrenSpent = children.reduce((s, c) => s + c.totalSpent, 0);
+          const totalSpent = directSpent + childrenSpent;
+          const transferOut = transferOutMap[jar.id] || 0;
+          const transferIn = transferInMap[jar.id] || 0;
+          const remaining = allocated + transferIn - transferOut - totalSpent;
+          const usedPct =
+            allocated > 0 ? Math.round((totalSpent / allocated) * 100) : totalSpent > 0 ? 100 : 0;
+
+          const node = {
+            ...jar,
+            allocatedAmount: allocated,
+            depth,
+            pathLabel: currentPath.join(' › '),
+            children,
+            childrenAllocated,
+            unassignedInJar,
+            directSpent,
+            totalSpent,
+            transferOut,
+            transferIn,
+            remaining,
+            usedPct,
+          };
+          computedMap[jar.id] = node;
+          return node;
+        }
+
+        const roots = (byParent['ROOT'] || []).map((r) => computeNode(r, 0, []));
+        const flatList = [];
+        function flatten(nodes) {
+          for (const n of nodes) {
+            flatList.push(n);
+            if (n.children.length > 0) flatten(n.children);
+          }
+        }
+        flatten(roots);
+
+        return { roots, computedMap, flatList };
+      }
+
+      function getDescendantIds(jarNode) {
+        let ids = [jarNode.id];
+        for (const c of jarNode.children || []) {
+          ids = ids.concat(getDescendantIds(c));
+        }
+        return ids;
+      }
+
+      function getAlertStatus(jarNode, settings) {
+        const warn = Number(settings.warningPct ?? 70);
+        const danger = Number(settings.dangerPct ?? 80);
+        if (jarNode.remaining <= 0 && (jarNode.allocatedAmount > 0 || jarNode.totalSpent > 0)) {
+          return {
+            level: 'empty',
+            label: 'Hũ đã hết ngân sách',
+            barColor: 'bg-rose-500',
+            badgeClass: 'bg-rose-100 text-rose-700 border-rose-200',
+            textClass: 'text-rose-600',
+          };
+        }
+        if (jarNode.usedPct > danger) {
+          return {
+            level: 'danger',
+            label: `Còn dưới ${100 - danger}%`,
+            barColor: 'bg-rose-500',
+            badgeClass: 'bg-rose-50 text-rose-600 border-rose-200',
+            textClass: 'text-rose-600',
+          };
+        }
+        if (jarNode.usedPct >= warn) {
+          return {
+            level: 'warning',
+            label: 'Sắp hết ngân sách',
+            barColor: 'bg-amber-400',
+            badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+            textClass: 'text-amber-600',
+          };
+        }
+        return {
+          level: 'safe',
+          label: 'An toàn',
+          barColor: 'bg-sky-400',
+          badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+          textClass: 'text-emerald-600',
+        };
+      }
+
+      function getActivePeriod() {
+        return data.periods.find((p) => p.status === 'active' || p.status === 'draft') || null;
+      }
+
+      function getDerived() {
+        const activePeriod = getActivePeriod();
+        const closedPeriods = data.periods.filter((p) => p.status === 'closed');
+        const activeJars = activePeriod ? data.jars.filter((j) => j.periodId === activePeriod.id) : [];
+        const activeTxs = activePeriod ? data.transactions.filter((t) => t.periodId === activePeriod.id) : [];
+        const tree = buildJarTreeAndStats(activeJars, activeTxs);
+
+        // Tổng tiết kiệm tích lũy qua TẤT CẢ các kỳ
+        let totalSavingsAccumulated = 0;
+        for (const p of data.periods) {
+          const pJars = data.jars.filter((j) => j.periodId === p.id);
+          const pTxs = data.transactions.filter((t) => t.periodId === p.id);
+          const { roots } = buildJarTreeAndStats(pJars, pTxs);
+          const sav = roots.find((r) => r.isSavings);
+          if (sav) totalSavingsAccumulated += sav.remaining;
+        }
+
+        const totalBudget = activePeriod ? Math.round(Number(activePeriod.totalBudget) || 0) : 0;
+        const totalAllocated = tree.roots.reduce((s, r) => s + r.allocatedAmount, 0);
+        const unallocated = totalBudget - totalAllocated;
+        const totalSpent = tree.roots.reduce((s, r) => s + r.totalSpent, 0);
+        const totalRemaining = tree.roots.reduce((s, r) => s + r.remaining, 0);
+        const usedPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+
+        return {
+          activePeriod,
+          closedPeriods,
+          activeJars,
+          activeTxs,
+          tree,
+          totalSavingsAccumulated,
+          stats: { totalBudget, totalAllocated, unallocated, totalSpent, totalRemaining, usedPct },
+        };
+      }
+
+      // ======================================================================
+      // 6. RENDERING: PIN LOCK SCREEN
+      // ======================================================================
+      function renderPinLock() {
+        const dots = [0, 1, 2, 3, 4, 5]
+          .map((idx) => {
+            const filled = idx < ui.pinInput.length;
+            const cls = ui.pinError
+              ? 'border-rose-400 bg-rose-400 scale-95'
+              : filled
+              ? 'border-sky-500 bg-gradient-to-br from-sky-400 to-pink-400 scale-110 shadow-xs'
+              : 'border-sky-200 bg-sky-50/60';
+            return `<div class="w-4 h-4 rounded-full border-2 transition-all duration-150 ${cls}"></div>`;
+          })
+          .join('');
+
+        const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+          .map(
+            (n) => `
+            <button type="button" onclick="MJ.pinDigit('${n}')"
+              class="h-14 rounded-2xl bg-sky-50/80 hover:bg-sky-100 active:scale-95 border border-sky-100 text-xl font-bold text-slate-700 transition">
+              ${n}
+            </button>`
+          )
+          .join('');
+
+        return `
+          <div class="min-h-screen flex items-center justify-center p-4">
+            <div class="w-full max-w-sm bg-white/95 backdrop-blur-md border border-sky-100 rounded-3xl p-6 sm:p-8 shadow-xl shadow-sky-100/60 text-center">
+              <div class="flex flex-col items-center">
+                <div class="relative">
+                  ${SVG.fish('w-16 h-16')}
+                  <div class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-white border border-pink-200 flex items-center justify-center text-pink-500 shadow-xs">
+                    ${SVG.lock('w-3.5 h-3.5')}
+                  </div>
+                </div>
+                <h1 class="mt-4 text-xl font-extrabold bg-gradient-to-r from-sky-600 to-pink-500 bg-clip-text text-transparent">
+                  Money Jars
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">Nhập mã PIN 6 số để mở sổ tài chính</p>
+              </div>
+
+              <div class="mt-6 mb-3 flex items-center justify-center gap-3.5 ${ui.pinShaking ? 'mj-shake' : ''}">
+                ${dots}
+              </div>
+
+              <div class="h-5 mb-4 flex items-center justify-center">
+                ${
+                  ui.pinError
+                    ? `<span class="text-xs font-semibold text-rose-500">${escapeHtml(ui.pinError)}</span>`
+                    : `<span class="text-[11px] text-slate-400">Hỗ trợ bấm cảm ứng & bàn phím máy tính</span>`
+                }
+              </div>
+
+              <div class="grid grid-cols-3 gap-3 max-w-[260px] mx-auto">
+                ${keys}
+                <button type="button" onclick="MJ.pinClear()"
+                  class="h-14 rounded-2xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-200/70 text-xs font-semibold text-slate-500 transition">
+                  Xóa hết
+                </button>
+                <button type="button" onclick="MJ.pinDigit('0')"
+                  class="h-14 rounded-2xl bg-sky-50/80 hover:bg-sky-100 active:scale-95 border border-sky-100 text-xl font-bold text-slate-700 transition">
+                  0
+                </button>
+                <button type="button" onclick="MJ.pinBackspace()"
+                  class="h-14 rounded-2xl bg-pink-50/80 hover:bg-pink-100 active:scale-95 border border-pink-100 text-lg font-bold text-pink-600 transition"
+                  aria-label="Xóa 1 số">
+                  ⌫
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ======================================================================
+      // 7. RENDERING: MAIN LAYOUT & VIEWS
+      // ======================================================================
+      function renderSyncBadge() {
+        if (ui.syncStatus === 'syncing') {
+          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-600 bg-sky-50 px-2.5 py-1 rounded-full border border-sky-100"><span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>Đang đồng bộ...</span>`;
+        }
+        if (ui.syncStatus === 'synced') {
+          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đám mây${ui.lastSyncedAt ? ' ' + ui.lastSyncedAt : ''}</span>`;
+        }
+        if (ui.syncStatus === 'error') {
+          return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-100"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Lỗi đồng bộ</span>`;
+        }
+        return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200/70"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Lưu trên máy</span>`;
+      }
+
+      function renderStatCard(label, value, sub, accent, extraCls = '') {
+        return `
+          <div class="bg-white/95 border border-sky-100/80 rounded-2xl p-3.5 sm:p-4 shadow-xs ${extraCls}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-xs font-medium text-slate-500 truncate">${escapeHtml(label)}</span>
+              <span class="w-2.5 h-2.5 rounded-full shrink-0 ${accent}"></span>
+            </div>
+            <div class="text-base sm:text-lg font-extrabold text-slate-800 tabular-nums truncate">${escapeHtml(value)}</div>
+            ${sub ? `<div class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(sub)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      function renderCreatePeriodView() {
+        const def = getDefaultCycleDates(data.settings.cycleStartDay);
+        return `
+          <div class="max-w-xl mx-auto mt-4">
+            <div class="bg-white/95 border border-sky-100 rounded-3xl p-6 sm:p-8 shadow-sm">
+              <div class="flex items-center gap-3 mb-2">
+                ${SVG.fish('w-12 h-12')}
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-800">Bắt đầu kỳ ngân sách mới</h2>
+                  <p class="text-sm text-slate-500">Nhập tổng số tiền hiện có để chia vào các hũ ngân sách.</p>
+                </div>
+              </div>
+
+              <form onsubmit="MJ.submitCreatePeriod(event)" class="mt-6 space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-slate-700 mb-1.5">Tổng số tiền hiện có của kỳ (VNĐ) *</label>
+                  <div class="relative">
+                    <input id="cp-budget" type="text" inputmode="numeric" placeholder="VD: 5.700.000"
+                      oninput="this.value = MJ.fmtInput(this.value)"
+                      class="w-full px-4 py-3.5 pr-12 rounded-2xl border border-sky-200 focus:border-sky-400 outline-none text-lg font-bold text-sky-700 tabular-nums" required />
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">đ</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-semibold text-slate-700 mb-1.5">Tên kỳ ngân sách</label>
+                  <input id="cp-name" type="text" value="${escapeHtml(def.name)}"
+                    class="w-full px-4 py-2.5 rounded-2xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Ngày bắt đầu</label>
+                    <input id="cp-start" type="date" value="${def.startDate}"
+                      class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Ngày kết thúc</label>
+                    <input id="cp-end" type="date" value="${def.endDate}"
+                      class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
+                  </div>
+                </div>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-sky-50/70 border border-sky-100 cursor-pointer">
+                  <input id="cp-starter" type="checkbox" checked class="mt-1 rounded text-sky-500" />
+                  <div class="text-xs text-slate-600 leading-relaxed">
+                    <span class="font-semibold text-slate-800 block">Tạo sẵn khung 4 hũ gợi ý (kèm hũ Tiết kiệm)</span>
+                    Các hũ bắt đầu ở 0đ để bạn tự phân bổ, sửa tên, thêm nhánh con hoặc xóa tùy ý.
+                  </div>
+                </label>
+
+                <button type="submit"
+                  class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-pink-400 hover:from-sky-600 hover:to-pink-500 text-white font-bold shadow-md transition">
+                  Tiếp tục phân bổ ngân sách →
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDashboardJarCard(jarNode) {
+        const hasChildren = jarNode.children && jarNode.children.length > 0;
+        const isExpanded = !!ui.expandedJars[jarNode.id];
+        const alert = getAlertStatus(jarNode, data.settings);
+        const colorObj = JAR_COLORS.find((c) => c.id === jarNode.color) || JAR_COLORS[0];
+
+        return `
+          <div class="bg-white/95 rounded-2xl border transition ${
+            jarNode.depth === 0
+              ? 'border-sky-100 shadow-xs p-4'
+              : 'border-slate-100 bg-slate-50/60 p-3 mt-2 ml-3 sm:ml-6'
+          }">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${
+                  hasChildren
+                    ? `<button onclick="MJ.toggleExpand('${jarNode.id}')" class="p-1 rounded-lg hover:bg-sky-50 text-slate-500" title="Mở/thu gọn nhánh con">
+                        ${isExpanded ? SVG.chevronDown('w-4 h-4') : SVG.chevronRight('w-4 h-4')}
+                      </button>`
+                    : `<span class="w-6 shrink-0"></span>`
+                }
+                <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-lg border shrink-0 ${colorObj.bg} ${colorObj.border}">
+                  ${escapeHtml(jarNode.icon || '🫧')}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h4 class="font-bold text-slate-800 text-sm sm:text-base truncate">${escapeHtml(jarNode.name)}</h4>
+                    ${jarNode.isSavings ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">Tiết kiệm</span>` : ''}
+                    ${alert.level !== 'safe' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${alert.badgeClass}">${escapeHtml(alert.label)}</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+                    <span>Ngân sách: ${formatVND(jarNode.allocatedAmount)}</span>
+                    <span>Đã tiêu: ${formatVND(jarNode.totalSpent)}</span>
+                    ${hasChildren ? `<span class="text-sky-600">${jarNode.children.length} nhánh con</span>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 ml-auto">
+                <div class="text-right mr-1">
+                  <div class="text-[11px] text-slate-400">Còn lại</div>
+                  <div class="text-sm sm:text-base font-extrabold tabular-nums ${alert.textClass}">${formatVND(jarNode.remaining)}</div>
+                </div>
+                <button onclick="MJ.openExpenseModal('', '${jarNode.id}')" class="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-600" title="Thêm chi tiêu">
+                  ${SVG.plus('w-4 h-4')}
+                </button>
+                <button onclick="MJ.openJarHistoryModal('${jarNode.id}')" class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600" title="Lịch sử hũ">
+                  ${SVG.history('w-4 h-4')}
+                </button>
+                ${
+                  !jarNode.isSavings
+                    ? `<button onclick="MJ.openJarModal(null, '${jarNode.id}')" class="p-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600" title="Thêm nhánh con">
+                        ${SVG.folderPlus('w-4 h-4')}
+                      </button>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            <div class="mt-3 pl-8">
+              <div class="flex justify-between text-[11px] text-slate-400 mb-1 tabular-nums">
+                <span>Đã sử dụng ${jarNode.usedPct}%</span>
+                ${jarNode.transferIn > 0 ? `<span class="text-pink-600">+${formatVND(jarNode.transferIn)} chuyển quỹ</span>` : ''}
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300 ${alert.barColor}" style="width: ${Math.min(jarNode.usedPct, 100)}%"></div>
+              </div>
+            </div>
+
+            ${hasChildren && isExpanded ? `<div class="mt-2">${jarNode.children.map(renderDashboardJarCard).join('')}</div>` : ''}
+          </div>
+        `;
+      }
+
+      function renderDashboard(derived) {
+        const { activePeriod, stats, totalSavingsAccumulated, tree } = derived;
+        const barColor =
+          stats.usedPct > data.settings.dangerPct
+            ? 'bg-gradient-to-r from-rose-400 to-rose-500'
+            : stats.usedPct >= data.settings.warningPct
+            ? 'bg-gradient-to-r from-amber-300 to-amber-500'
+            : 'bg-gradient-to-r from-sky-400 to-pink-400';
+
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Tổng quan tài chính</h2>
+                <p class="text-xs sm:text-sm text-slate-500 flex items-center gap-1.5 mt-0.5">
+                  <span class="text-sky-500">${SVG.calendar('w-4 h-4')}</span>
+                  <span>${escapeHtml(activePeriod.name)} (${formatDateVN(activePeriod.startDate)} – ${formatDateVN(activePeriod.endDate)})</span>
+                </p>
+              </div>
+              ${
+                activePeriod.status === 'draft'
+                  ? `<button onclick="MJ.setTab('allocate')" class="px-4 py-2 rounded-2xl bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold hover:bg-amber-200/70 transition">
+                      ⚠️ Chưa hoàn tất phân bổ (${formatVND(stats.unallocated)}) →
+                    </button>`
+                  : ''
+              }
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              ${renderStatCard('Tổng tiền kỳ', formatVND(stats.totalBudget), '', 'bg-sky-400')}
+              ${renderStatCard('Đã phân bổ', formatVND(stats.totalAllocated), stats.unallocated === 0 ? 'Khớp 100%' : 'Còn ' + formatVND(stats.unallocated), 'bg-indigo-400')}
+              ${renderStatCard('Đã chi tiêu', formatVND(stats.totalSpent), stats.usedPct + '% ngân sách', 'bg-rose-400')}
+              ${renderStatCard('Còn lại các hũ', formatVND(stats.totalRemaining), '', 'bg-emerald-400')}
+              ${renderStatCard('Tổng tiết kiệm', formatVND(totalSavingsAccumulated), 'Tích lũy tất cả kỳ', 'bg-pink-400', 'col-span-2 lg:col-span-1')}
+            </div>
+
+            <div class="bg-white/95 border border-sky-100 rounded-3xl p-4 sm:p-5 shadow-xs">
+              <div class="flex items-center justify-between text-sm mb-2">
+                <span class="font-semibold text-slate-700">Tỷ lệ sử dụng ngân sách toàn kỳ</span>
+                <span class="font-bold text-sky-700 tabular-nums">${stats.usedPct}%</span>
+              </div>
+              <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500 ${barColor}" style="width: ${Math.min(stats.usedPct, 100)}%"></div>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base sm:text-lg font-bold text-slate-800">Danh sách hũ tiền (${tree.roots.length})</h3>
+                <button onclick="MJ.setTab('allocate')" class="text-xs sm:text-sm font-semibold text-sky-600 hover:text-sky-700">
+                  Quản lý hũ & phân bổ →
+                </button>
+              </div>
+              ${
+                tree.roots.length === 0
+                  ? `<div class="bg-white rounded-3xl p-8 text-center border border-sky-100 text-slate-500 text-sm">Chưa có hũ tiền nào. Hãy vào mục <strong>Hũ & Phân bổ</strong> để tạo hũ mới.</div>`
+                  : `<div class="space-y-3">${tree.roots.map(renderDashboardJarCard).join('')}</div>`
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      function renderManageJarRow(jarNode, idx, totalSiblings) {
+        const hasChildren = jarNode.children && jarNode.children.length > 0;
+        const isExpanded = ui.expandedJars[jarNode.id] !== false;
+        const colorObj = JAR_COLORS.find((c) => c.id === jarNode.color) || JAR_COLORS[0];
+
+        return `
+          <div class="rounded-2xl border transition ${
+            jarNode.depth === 0 ? 'bg-white border-sky-100 p-3.5 shadow-xs' : 'bg-sky-50/35 border-sky-100/80 p-3 mt-2 ml-4 sm:ml-8'
+          }">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${
+                  hasChildren
+                    ? `<button onclick="MJ.toggleExpand('${jarNode.id}', true)" class="p-1 rounded-lg hover:bg-sky-100/60 text-slate-500">
+                        ${isExpanded ? SVG.chevronDown('w-4 h-4') : SVG.chevronRight('w-4 h-4')}
+                      </button>`
+                    : `<span class="w-6 shrink-0"></span>`
+                }
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-base border shrink-0 ${colorObj.bg} ${colorObj.border}">
+                  ${escapeHtml(jarNode.icon || '🫧')}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-800 text-sm truncate">${escapeHtml(jarNode.name)}</span>
+                    ${jarNode.isSavings ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">Tiết kiệm</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-500 tabular-nums">
+                    Phân bổ: <strong class="text-slate-700">${formatVND(jarNode.allocatedAmount)}</strong>
+                    ${
+                      hasChildren
+                        ? `<span class="ml-2 text-sky-600">(Nhánh con: ${formatVND(jarNode.childrenAllocated)} • Còn trống: ${formatVND(jarNode.unassignedInJar)})</span>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 ml-auto">
+                <button onclick="MJ.reorderJar('${jarNode.id}', 'up')" ${idx === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30" title="Lên">
+                  ${SVG.arrowUp('w-4 h-4')}
+                </button>
+                <button onclick="MJ.reorderJar('${jarNode.id}', 'down')" ${idx === totalSiblings - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30" title="Xuống">
+                  ${SVG.arrowDown('w-4 h-4')}
+                </button>
+                ${
+                  !jarNode.isSavings
+                    ? `<button onclick="MJ.openJarModal(null, '${jarNode.id}')" class="px-2.5 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 text-xs font-semibold flex items-center gap-1" title="Thêm nhánh con">
+                        ${SVG.folderPlus('w-3.5 h-3.5')}<span class="hidden sm:inline">Nhánh con</span>
+                      </button>`
+                    : ''
+                }
+                <button onclick="MJ.openJarModal('${jarNode.id}', '${jarNode.parentId || ''}')" class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50" title="Sửa">
+                  ${SVG.edit('w-4 h-4')}
+                </button>
+                ${
+                  !jarNode.isSavings
+                    ? `<button onclick="MJ.confirmDeleteJar('${jarNode.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="Xóa">
+                        ${SVG.trash('w-4 h-4')}
+                      </button>`
+                    : ''
+                }
+              </div>
+            </div>
+            ${
+              hasChildren && isExpanded
+                ? `<div class="mt-1">${jarNode.children.map((c, i) => renderManageJarRow(c, i, jarNode.children.length)).join('')}</div>`
+                : ''
+            }
+          </div>
+        `;
+      }
+
+      function renderAllocateView(derived) {
+        const { activePeriod, stats, tree } = derived;
+        const isOver = stats.unallocated < 0;
+        const isExact = stats.unallocated === 0;
+
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Hũ & Phân bổ ngân sách</h2>
+                <p class="text-xs sm:text-sm text-slate-500">Tổng tiền kỳ = Tổng ngân sách các hũ cấp cao nhất (nhánh con nằm trong hũ cha).</p>
+              </div>
+              <button onclick="MJ.openJarModal(null, '')" class="px-4 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition">
+                ${SVG.plus('w-4 h-4')}<span>Tạo hũ mới</span>
+              </button>
+            </div>
+
+            <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-100">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500">Tổng ngân sách kỳ</span>
+                    <button onclick="MJ.toggleEditTotalBudget()" class="text-xs font-semibold text-sky-600 hover:underline">
+                      ${ui.editingTotalBudget ? 'Hủy' : 'Sửa'}
+                    </button>
+                  </div>
+                  ${
+                    ui.editingTotalBudget
+                      ? `<div class="mt-2 flex gap-2">
+                          <input id="edit-total-budget" type="text" inputmode="numeric" value="${formatInputVND(activePeriod.totalBudget)}"
+                            oninput="this.value = MJ.fmtInput(this.value)"
+                            class="w-full px-2.5 py-1.5 rounded-xl border border-sky-300 text-sm font-bold tabular-nums" />
+                          <button onclick="MJ.saveTotalBudget()" class="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-semibold">Lưu</button>
+                        </div>`
+                      : `<div class="text-xl font-extrabold text-sky-700 mt-1 tabular-nums">${formatVND(stats.totalBudget)}</div>`
+                  }
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                  <span class="text-xs font-medium text-slate-500">Đã phân bổ (hũ gốc)</span>
+                  <div class="text-xl font-extrabold text-slate-800 mt-1 tabular-nums">${formatVND(stats.totalAllocated)}</div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl border ${
+                  isOver ? 'bg-rose-50 border-rose-200' : isExact ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
+                }">
+                  <span class="text-xs font-medium text-slate-600">Chưa phân bổ</span>
+                  <div class="text-xl font-extrabold mt-1 tabular-nums ${
+                    isOver ? 'text-rose-600' : isExact ? 'text-emerald-600' : 'text-amber-600'
+                  }">${formatVND(stats.unallocated)}</div>
+                </div>
+              </div>
+
+              ${
+                isOver
+                  ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">⚠️ Tổng tiền phân bổ đang vượt quá ngân sách kỳ! Vui lòng giảm bớt.</div>`
+                  : ''
+              }
+
+              ${
+                activePeriod.status === 'draft'
+                  ? `<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                      <p class="text-xs text-slate-500">
+                        ${isExact ? 'Tuyệt vời! Bạn đã phân bổ chính xác 100% ngân sách kỳ.' : 'Phân bổ hết toàn bộ số tiền (Chưa phân bổ = 0đ) để kích hoạt kỳ ngân sách.'}
+                      </p>
+                      <button onclick="MJ.activatePeriod()" ${!isExact ? 'disabled' : ''}
+                        class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-sm font-bold shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition">
+                        ✓ Xác nhận hoàn tất phân bổ
+                      </button>
+                    </div>`
+                  : ''
+              }
+            </div>
+
+            <div class="space-y-2.5">
+              ${tree.roots.map((r, i) => renderManageJarRow(r, i, tree.roots.length)).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderHistoryAndReports(derived) {
+        const { activePeriod, closedPeriods, totalSavingsAccumulated } = derived;
+
+        // Build global jar path map
+        const jarById = {};
+        data.jars.forEach((j) => (jarById[j.id] = j));
+        function getPath(j) {
+          if (!j) return '';
+          if (!j.parentId || !jarById[j.parentId]) return j.name;
+          return `${getPath(jarById[j.parentId])} › ${j.name}`;
+        }
+
+        const effectivePeriodFilter =
+          ui.filterPeriod === 'ACTIVE' ? (activePeriod ? activePeriod.id : 'ALL') : ui.filterPeriod;
+        const filterJars =
+          effectivePeriodFilter === 'ALL'
+            ? data.jars
+            : data.jars.filter((j) => j.periodId === effectivePeriodFilter);
+
+        const filteredTxs = data.transactions
+          .filter((t) => {
+            if (effectivePeriodFilter !== 'ALL' && t.periodId !== effectivePeriodFilter) return false;
+            if (ui.filterJar !== 'ALL' && t.jarId !== ui.filterJar && t.targetJarId !== ui.filterJar) return false;
+            if (ui.filterType !== 'ALL' && t.type !== ui.filterType) return false;
+            if (ui.filterSearch.trim()) {
+              const q = ui.filterSearch.trim().toLowerCase();
+              if (!(t.title || '').toLowerCase().includes(q) && !(t.note || '').toLowerCase().includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            const dCmp = (b.transactionDate || '').localeCompare(a.transactionDate || '');
+            return dCmp !== 0 ? dCmp : (b.createdAt || '').localeCompare(a.createdAt || '');
+          });
+
+        const typeBadge = (type) => {
+          if (type === 'expense') return { label: 'Chi tiêu', cls: 'bg-rose-50 text-rose-600 border-rose-200' };
+          if (type === 'allocation') return { label: 'Phân bổ', cls: 'bg-sky-50 text-sky-600 border-sky-200' };
+          if (type === 'transfer') return { label: 'Chuyển quỹ', cls: 'bg-pink-50 text-pink-600 border-pink-200' };
+          if (type === 'savings') return { label: 'Tiết kiệm', cls: 'bg-emerald-50 text-emerald-600 border-emerald-200' };
+          return { label: type, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+        };
+
+        // Report data
+        const targetReportPeriod =
+          (ui.reportPeriodId === 'ACTIVE'
+            ? activePeriod || closedPeriods[0]
+            : data.periods.find((p) => p.id === ui.reportPeriodId)) ||
+          activePeriod ||
+          closedPeriods[0];
+
+        let reportHtml = `<div class="bg-white rounded-3xl p-8 text-center border border-sky-100 text-slate-400 text-sm">Chưa có dữ liệu kỳ ngân sách để thống kê.</div>`;
+
+        if (targetReportPeriod) {
+          const pJars = data.jars.filter((j) => j.periodId === targetReportPeriod.id);
+          const pTxs = data.transactions.filter((t) => t.periodId === targetReportPeriod.id);
+          const { roots, computedMap } = buildJarTreeAndStats(pJars, pTxs);
+          const expenses = pTxs.filter((t) => t.type === 'expense');
+          const totalSpent = expenses.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const totalBudget = Number(targetReportPeriod.totalBudget) || 0;
+          const usedPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+          const topJar = [...roots].sort((a, b) => b.totalSpent - a.totalSpent)[0] || null;
+          const top5 = [...expenses].sort((a, b) => (b.amount || 0) - (a.amount || 0)).slice(0, 5);
+          const maxBarVal = Math.max(1, ...roots.map((r) => Math.max(r.allocatedAmount, r.totalSpent)));
+
+          reportHtml = `
+            <div class="space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-800 text-base">Báo cáo chi tiết kỳ</h3>
+                <select onchange="MJ.setReportPeriod(this.value)" class="px-3.5 py-2 rounded-2xl border border-sky-200 bg-white text-sm font-medium outline-none">
+                  ${data.periods
+                    .map(
+                      (p) =>
+                        `<option value="${p.id}" ${p.id === targetReportPeriod.id ? 'selected' : ''}>${escapeHtml(p.name)} ${
+                          p.status === 'closed' ? '(Đã chốt)' : '(Hiện tại)'
+                        }</option>`
+                    )
+                    .join('')}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                ${renderStatCard('Tổng ngân sách kỳ', formatVND(totalBudget), '', 'bg-sky-400')}
+                ${renderStatCard('Tổng chi tiêu', formatVND(totalSpent), `Sử dụng ${usedPct}%`, 'bg-rose-400')}
+                ${renderStatCard(
+                  'Hũ chi nhiều nhất',
+                  topJar && topJar.totalSpent > 0 ? topJar.name : 'Chưa có',
+                  topJar && topJar.totalSpent > 0 ? formatVND(topJar.totalSpent) : '',
+                  'bg-amber-400'
+                )}
+                ${renderStatCard('Tổng tiết kiệm tích lũy', formatVND(totalSavingsAccumulated), 'Tất cả các kỳ', 'bg-pink-400')}
+              </div>
+
+              <!-- Pure HTML/CSS Visual Bar Chart -->
+              <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="font-bold text-slate-800 text-sm sm:text-base">So sánh Ngân sách vs Đã chi theo hũ</h4>
+                  <div class="flex items-center gap-4 text-xs text-slate-500">
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-sky-300 inline-block"></span>Ngân sách</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-pink-400 inline-block"></span>Đã chi</span>
+                  </div>
+                </div>
+                <div class="space-y-3.5">
+                  ${roots
+                    .map((r) => {
+                      const allocW = Math.round((r.allocatedAmount / maxBarVal) * 100);
+                      const spentW = Math.round((r.totalSpent / maxBarVal) * 100);
+                      return `
+                        <div>
+                          <div class="flex justify-between text-xs mb-1">
+                            <span class="font-semibold text-slate-700">${escapeHtml(r.icon || '🫧')} ${escapeHtml(r.name)}</span>
+                            <span class="text-slate-500 tabular-nums">${formatVND(r.totalSpent)} / ${formatVND(r.allocatedAmount)}</span>
+                          </div>
+                          <div class="space-y-1">
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div class="h-full bg-sky-300 rounded-full" style="width: ${allocW}%"></div>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div class="h-full bg-pink-400 rounded-full" style="width: ${spentW}%"></div>
+                            </div>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+
+              <!-- Top 5 Expenses -->
+              <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs">
+                <h4 class="font-bold text-slate-800 mb-3 text-sm sm:text-base">Top 5 khoản chi lớn nhất kỳ</h4>
+                ${
+                  top5.length === 0
+                    ? `<p class="text-sm text-slate-400">Chưa có khoản chi tiêu nào trong kỳ này.</p>`
+                    : `<div class="divide-y divide-slate-100">
+                        ${top5
+                          .map(
+                            (tx, i) => `
+                          <div class="py-2.5 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                              <span class="w-6 h-6 rounded-full bg-pink-50 text-pink-600 text-xs font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+                              <div class="min-w-0">
+                                <div class="font-semibold text-sm text-slate-800 truncate">${escapeHtml(tx.title)}</div>
+                                <div class="text-xs text-slate-400">${formatDateVN(tx.transactionDate)} • ${escapeHtml(computedMap[tx.jarId]?.pathLabel || 'Không xác định')}</div>
+                              </div>
+                            </div>
+                            <span class="font-extrabold text-sm text-rose-600 tabular-nums shrink-0">${formatVND(tx.amount)}</span>
+                          </div>`
+                          )
+                          .join('')}
+                      </div>`
+                }
+              </div>
+
+              ${
+                closedPeriods.length > 0
+                  ? `<div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs">
+                      <h4 class="font-bold text-slate-800 mb-3 text-sm sm:text-base">Lịch sử các kỳ đã kết thúc (${closedPeriods.length})</h4>
+                      <div class="space-y-2.5">
+                        ${closedPeriods
+                          .map(
+                            (cp) => `
+                          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <div class="font-bold text-sm text-slate-800">🔒 ${escapeHtml(cp.name)}</div>
+                              <div class="text-xs text-slate-500 mt-0.5 tabular-nums">
+                                Ngân sách: ${formatVND(cp.closingSummary?.totalBudget || cp.totalBudget)} • Đã chi: ${formatVND(cp.closingSummary?.totalSpent || 0)}
+                              </div>
+                            </div>
+                            <div class="text-right">
+                              <span class="text-xs text-pink-600 font-semibold block">Chuyển vào Tiết kiệm</span>
+                              <span class="font-extrabold text-sm text-pink-600 tabular-nums">+${formatVND(cp.closingSummary?.totalTransferredToSavings || 0)}</span>
+                            </div>
+                          </div>`
+                          )
+                          .join('')}
+                      </div>
+                    </div>`
+                  : ''
+              }
+            </div>
+          `;
+        }
+
+        return `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Lịch sử & Thống kê</h2>
+              <div class="inline-flex bg-white border border-sky-100 rounded-2xl p-1 shadow-2xs">
+                <button onclick="MJ.setHistorySubTab('history')" class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                  ui.historySubTab === 'history' ? 'bg-sky-500 text-white' : 'text-slate-600 hover:bg-sky-50'
+                }">Lịch sử giao dịch</button>
+                <button onclick="MJ.setHistorySubTab('reports')" class="px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                  ui.historySubTab === 'reports' ? 'bg-sky-500 text-white' : 'text-slate-600 hover:bg-sky-50'
+                }">Báo cáo & Biểu đồ</button>
+              </div>
+            </div>
+
+            ${
+              ui.historySubTab === 'reports'
+                ? reportHtml
+                : `
+                <div class="bg-white/95 border border-sky-100 rounded-3xl p-4 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <input type="text" placeholder="🔍 Tìm tên sản phẩm, ghi chú..." value="${escapeHtml(ui.filterSearch)}"
+                    oninput="MJ.setFilter('filterSearch', this.value)"
+                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-400 outline-none" />
+
+                  <select onchange="MJ.setFilter('filterPeriod', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none">
+                    <option value="ALL" ${effectivePeriodFilter === 'ALL' ? 'selected' : ''}>Tất cả các kỳ</option>
+                    ${data.periods
+                      .map(
+                        (p) =>
+                          `<option value="${p.id}" ${effectivePeriodFilter === p.id ? 'selected' : ''}>${escapeHtml(p.name)} ${
+                            p.status === 'closed' ? '(Đã chốt)' : ''
+                          }</option>`
+                      )
+                      .join('')}
+                  </select>
+
+                  <select onchange="MJ.setFilter('filterJar', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none">
+                    <option value="ALL" ${ui.filterJar === 'ALL' ? 'selected' : ''}>Tất cả các hũ</option>
+                    ${filterJars
+                      .map(
+                        (j) =>
+                          `<option value="${j.id}" ${ui.filterJar === j.id ? 'selected' : ''}>${escapeHtml(getPath(j))}</option>`
+                      )
+                      .join('')}
+                  </select>
+
+                  <select onchange="MJ.setFilter('filterType', this.value)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none">
+                    <option value="ALL" ${ui.filterType === 'ALL' ? 'selected' : ''}>Tất cả loại giao dịch</option>
+                    <option value="expense" ${ui.filterType === 'expense' ? 'selected' : ''}>Chi tiêu</option>
+                    <option value="allocation" ${ui.filterType === 'allocation' ? 'selected' : ''}>Phân bổ</option>
+                    <option value="transfer" ${ui.filterType === 'transfer' ? 'selected' : ''}>Chuyển quỹ</option>
+                    <option value="savings" ${ui.filterType === 'savings' ? 'selected' : ''}>Tiết kiệm</option>
+                  </select>
+                </div>
+
+                <div class="bg-white/95 border border-sky-100 rounded-3xl shadow-xs overflow-hidden">
+                  ${
+                    filteredTxs.length === 0
+                      ? `<div class="p-10 text-center text-slate-400 text-sm">Không tìm thấy giao dịch nào phù hợp.</div>`
+                      : `<div class="divide-y divide-slate-100">
+                          ${filteredTxs
+                            .map((tx) => {
+                              const b = typeBadge(tx.type);
+                              const isEditable = tx.type === 'expense' && activePeriod && tx.periodId === activePeriod.id;
+                              return `
+                                <div class="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-sky-50/30 transition">
+                                  <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                      <span class="font-bold text-slate-800 text-sm">${escapeHtml(tx.title)}</span>
+                                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${b.cls}">${b.label}</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                                      <span>${formatDateVN(tx.transactionDate)}</span>
+                                      ${tx.jarId ? `<span class="text-sky-600 font-medium">Hũ: ${escapeHtml(getPath(jarById[tx.jarId]) || 'Không xác định')}</span>` : ''}
+                                      ${tx.note ? `<span class="italic text-slate-400">"${escapeHtml(tx.note)}"</span>` : ''}
+                                    </div>
+                                  </div>
+                                  <div class="flex items-center gap-3">
+                                    <span class="font-extrabold text-sm sm:text-base tabular-nums ${
+                                      tx.type === 'expense' ? 'text-rose-600' : 'text-emerald-600'
+                                    }">${tx.type === 'expense' ? '-' : '+'}${formatVND(tx.amount)}</span>
+                                    ${
+                                      isEditable
+                                        ? `<div class="flex items-center gap-1">
+                                            <button onclick="MJ.openExpenseModal('${tx.id}', '')" class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50" title="Sửa">${SVG.edit('w-4 h-4')}</button>
+                                            <button onclick="MJ.confirmDeleteExpense('${tx.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="Xóa & hoàn tiền">${SVG.trash('w-4 h-4')}</button>
+                                          </div>`
+                                        : ''
+                                    }
+                                  </div>
+                                </div>`;
+                            })
+                            .join('')}
+                        </div>`
+                  }
+                </div>
+              `
+            }
+          </div>
+        `;
+      }
+
+      function renderCloseAndSettings(derived) {
+        const { activePeriod, tree } = derived;
+        const nonSavingsRoots = tree.roots.filter((r) => !r.isSavings);
+        const savingsJar = tree.roots.find((r) => r.isSavings);
+        const totalToTransfer = nonSavingsRoots.reduce((s, r) => s + (r.remaining > 0 ? r.remaining : 0), 0);
+
+        return `
+          <div class="max-w-2xl mx-auto space-y-6">
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Chốt kỳ & Cài đặt</h2>
+
+            <!-- 1. KẾT THÚC KỲ NGÂN SÁCH -->
+            ${
+              activePeriod
+                ? `<div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                      <div>
+                        <h3 class="font-bold text-slate-800 text-base">Kết thúc kỳ ngân sách hiện tại</h3>
+                        <p class="text-xs text-slate-500">${escapeHtml(activePeriod.name)}</p>
+                      </div>
+                      <span class="text-xs font-semibold text-pink-600 bg-pink-50 px-2.5 py-1 rounded-full">Chuyển tiền dư → Tiết kiệm</span>
+                    </div>
+
+                    <div class="divide-y divide-slate-100">
+                      ${nonSavingsRoots
+                        .map(
+                          (r) => `
+                        <div class="py-2 flex items-center justify-between text-sm">
+                          <div>
+                            <span class="font-semibold text-slate-700">${escapeHtml(r.icon || '🫧')} ${escapeHtml(r.name)}</span>
+                            <span class="block text-xs text-slate-400 tabular-nums">Ngân sách ${formatVND(r.allocatedAmount)} • Đã chi ${formatVND(r.totalSpent)}</span>
+                          </div>
+                          <span class="font-bold tabular-nums ${r.remaining > 0 ? 'text-emerald-600' : 'text-slate-400'}">
+                            ${r.remaining > 0 ? '+' + formatVND(r.remaining) : '0đ'}
+                          </span>
+                        </div>`
+                        )
+                        .join('')}
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-pink-50 border border-pink-100 flex items-center justify-between">
+                      <div>
+                        <span class="text-xs font-semibold text-slate-600 block">Tổng tiền dư chuyển vào Tiết kiệm</span>
+                        <span class="text-[11px] text-slate-400">(Không chuyển trùng số dư ${formatVND(savingsJar?.remaining || 0)} của chính hũ Tiết kiệm)</span>
+                      </div>
+                      <span class="text-xl font-extrabold text-pink-600 tabular-nums">+${formatVND(totalToTransfer)}</span>
+                    </div>
+
+                    <button onclick="MJ.openClosePeriodModal()"
+                      class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-pink-400 hover:opacity-95 text-white font-bold shadow-sm transition">
+                      Thực hiện Kết thúc kỳ & Tạo kỳ mới →
+                    </button>
+                  </div>`
+                : ''
+            }
+
+            <!-- 2. ĐỒNG BỘ ĐÁM MÂY (CROSS-DEVICE CLOUD SYNC) -->
+            <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-sky-500">${SVG.cloud('w-5 h-5')}</span>
+                  <h3 class="font-bold text-slate-800 text-base">Đồng bộ Đám mây (Đa thiết bị)</h3>
+                </div>
+                ${renderSyncBadge()}
+              </div>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Dán URL <strong>Firebase Realtime Database</strong> miễn phí của bạn (VD: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-sky-700">https://ten-du-an.firebaseio.com</code>) để tự động đồng bộ chung bộ dữ liệu mã khóa <strong>688623</strong> trên mọi điện thoại, laptop và trình duyệt.
+              </p>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="set-cloud-url" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com"
+                  value="${escapeHtml(data.cloudUrl)}"
+                  class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-sky-400 outline-none" />
+                <button onclick="MJ.saveCloudUrl()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold shrink-0">
+                  Lưu & Đồng bộ
+                </button>
+                ${
+                  data.cloudUrl
+                    ? `<button onclick="MJ.manualSync()" class="px-3.5 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-sm font-semibold flex items-center justify-center gap-1.5 shrink-0">
+                        ${SVG.refresh('w-4 h-4')}<span>Đồng bộ ngay</span>
+                      </button>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            <!-- 3. CÀI ĐẶT CHU KỲ & CẢNH BÁO -->
+            <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs space-y-4">
+              <h3 class="font-bold text-slate-800 text-base">Tùy chỉnh chu kỳ & cảnh báo số dư</h3>
+              <form onsubmit="MJ.saveSettingsForm(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày bắt đầu chu kỳ (1–28)</label>
+                    <input id="set-cycle" type="number" min="1" max="28" value="${data.settings.cycleStartDay}"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-amber-600 mb-1">Ngưỡng Vàng (%)</label>
+                    <input id="set-warn" type="number" min="10" max="95" value="${data.settings.warningPct}"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-rose-600 mb-1">Ngưỡng Đỏ (%)</label>
+                    <input id="set-danger" type="number" min="20" max="100" value="${data.settings.dangerPct}"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                </div>
+
+                <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-100 cursor-pointer">
+                  <input id="set-overspend" type="checkbox" ${data.settings.allowOverspend ? 'checked' : ''} class="mt-1 rounded text-sky-500" />
+                  <div class="text-xs text-slate-600">
+                    <span class="font-semibold text-slate-800 block">Cho phép chi tiêu vượt số dư hũ (kèm xác nhận)</span>
+                    Nếu tắt, hệ thống sẽ chặn hoàn toàn các khoản chi vượt quá số dư còn lại của hũ.
+                  </div>
+                </label>
+
+                <button type="submit" class="px-5 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-bold transition">
+                  Lưu cài đặt
+                </button>
+              </form>
+            </div>
+
+            <!-- 4. SAO LƯU & KHÔI PHỤC -->
+            <div class="bg-white/95 border border-sky-100 rounded-3xl p-5 shadow-xs space-y-4">
+              <h3 class="font-bold text-slate-800 text-base">Sao lưu & Xuất dữ liệu</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button onclick="MJ.exportJSON()" class="py-3 px-4 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-sm font-semibold border border-sky-200 transition">
+                  ⬇️ Sao lưu JSON
+                </button>
+                <button onclick="MJ.exportCSV()" class="py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-sm font-semibold border border-emerald-200 transition">
+                  📊 Xuất Excel (CSV)
+                </button>
+                <label class="py-3 px-4 rounded-2xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-sm font-semibold border border-pink-200 text-center cursor-pointer transition">
+                  ⬆️ Khôi phục JSON
+                  <input type="file" accept=".json" onchange="MJ.importJSON(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ======================================================================
+      // 8. RENDERING: MODALS
+      // ======================================================================
+      function renderModal() {
+        const root = document.getElementById('modal-root');
+        if (!root) return;
+        if (!ui.modal) {
+          root.innerHTML = '';
+          return;
+        }
+
+        const derived = getDerived();
+        let content = '';
+
+        if (ui.modal.type === 'expense') {
+          const { editingTx, defaultJarId, error, overspendWarning } = ui.modal;
+          const flatJars = derived.tree.flatList;
+          const selectedJarId = editingTx ? editingTx.jarId : defaultJarId || (flatJars[0]?.id || '');
+
+          content = `
+            <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-6 shadow-xl border border-sky-100 max-h-[92vh] overflow-y-auto">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-slate-800">${editingTx ? 'Chỉnh sửa chi tiêu' : 'Ghi nhận chi tiêu mới'}</h3>
+                <button onclick="MJ.closeModal()" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400">${SVG.x('w-5 h-5')}</button>
+              </div>
+
+              <form onsubmit="MJ.submitExpense(event, false)" class="space-y-4">
+                ${error ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">⚠️ ${escapeHtml(error)}</div>` : ''}
+                ${
+                  overspendWarning
+                    ? `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-2.5">
+                        <p>${escapeHtml(overspendWarning)}</p>
+                        <div class="flex gap-2">
+                          <button type="button" onclick="MJ.clearOverspendWarning()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-semibold text-slate-600">Hủy</button>
+                          <button type="button" onclick="MJ.submitExpense(null, true)" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white font-bold">Xác nhận vẫn lưu</button>
+                        </div>
+                      </div>`
+                    : ''
+                }
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Tên sản phẩm / Nội dung chi tiêu *</label>
+                  <input id="exp-title" type="text" placeholder="VD: Son môi, Cà phê sữa..." value="${escapeHtml(ui.modal.draftTitle ?? (editingTx?.title || ''))}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền (VNĐ) *</label>
+                  <div class="relative">
+                    <input id="exp-amount" type="text" inputmode="numeric" placeholder="VD: 180.000"
+                      value="${escapeHtml(ui.modal.draftAmount ?? (editingTx ? formatInputVND(editingTx.amount) : ''))}"
+                      oninput="this.value = MJ.fmtInput(this.value)"
+                      class="w-full px-3.5 py-3 pr-10 rounded-xl border border-sky-200 focus:border-sky-400 outline-none text-lg font-extrabold text-rose-600 tabular-nums" required />
+                    <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">đ</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Chọn Hũ hoặc Nhánh con *</label>
+                  <select id="exp-jar" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none">
+                    ${flatJars
+                      .map(
+                        (j) =>
+                          `<option value="${j.id}" ${(ui.modal.draftJarId || selectedJarId) === j.id ? 'selected' : ''}>${'— '.repeat(j.depth)}${escapeHtml(j.icon || '🫧')} ${escapeHtml(j.name)} (Còn ${formatVND(j.remaining)})</option>`
+                      )
+                      .join('')}
+                  </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày chi tiêu</label>
+                    <input id="exp-date" type="date" value="${escapeHtml(ui.modal.draftDate ?? (editingTx?.transactionDate || getTodayISO()))}"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none" required />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú (tùy chọn)</label>
+                    <input id="exp-note" type="text" placeholder="Ghi chú thêm..." value="${escapeHtml(ui.modal.draftNote ?? (editingTx?.note || ''))}"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none" />
+                  </div>
+                </div>
+
+                <button type="submit" ${ui.submitting ? 'disabled' : ''}
+                  class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-pink-400 hover:from-sky-600 hover:to-pink-500 text-white font-bold shadow-md transition disabled:opacity-50">
+                  ${ui.submitting ? 'Đang lưu...' : editingTx ? 'Cập nhật chi tiêu' : 'Lưu chi tiêu'}
+                </button>
+              </form>
+            </div>
+          `;
+        } else if (ui.modal.type === 'jar') {
+          const { editingJar, parentId, selectedIcon, selectedColor, error } = ui.modal;
+          const parentNode = parentId ? derived.tree.computedMap[parentId] : null;
+          const currentAmt = editingJar ? editingJar.allocatedAmount : 0;
+          const maxAllowed = parentNode ? parentNode.unassignedInJar + currentAmt : derived.stats.unallocated + currentAmt;
+
+          content = `
+            <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-6 shadow-xl border border-sky-100 max-h-[92vh] overflow-y-auto">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-lg font-extrabold text-slate-800">
+                    ${editingJar ? 'Chỉnh sửa hũ tiền' : parentNode ? `Thêm nhánh con cho "${escapeHtml(parentNode.name)}"` : 'Tạo hũ tiền mới'}
+                  </h3>
+                  <p class="text-xs text-slate-400">Tối đa có thể phân bổ: <strong class="text-sky-600">${formatVND(maxAllowed)}</strong></p>
+                </div>
+                <button onclick="MJ.closeModal()" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400">${SVG.x('w-5 h-5')}</button>
+              </div>
+
+              <form onsubmit="MJ.submitJar(event)" class="space-y-4">
+                ${error ? `<div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">⚠️ ${escapeHtml(error)}</div>` : ''}
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Tên hũ *</label>
+                  <input id="jar-name" type="text" placeholder="VD: Cà phê, trà, đồ uống..." value="${escapeHtml(ui.modal.draftName ?? (editingJar?.name || ''))}"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-sky-400 outline-none text-sm" required />
+                </div>
+
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label class="text-xs font-semibold text-slate-600">Số tiền phân bổ (VNĐ)</label>
+                    ${maxAllowed > 0 ? `<button type="button" onclick="MJ.fillMaxJarAmount(${maxAllowed})" class="text-[11px] font-semibold text-sky-600 hover:underline">Điền tối đa (${formatVND(maxAllowed)})</button>` : ''}
+                  </div>
+                  <input id="jar-amount" type="text" inputmode="numeric" placeholder="0"
+                    value="${escapeHtml(ui.modal.draftAmount ?? (editingJar ? formatInputVND(editingJar.allocatedAmount) : ''))}"
+                    oninput="this.value = MJ.fmtInput(this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 focus:border-sky-400 outline-none text-base font-bold text-sky-700 tabular-nums" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Biểu tượng</label>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${JAR_ICONS.map(
+                      (ic) => `
+                      <button type="button" onclick="MJ.pickJarIcon('${ic}')"
+                        class="w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition ${
+                          selectedIcon === ic ? 'bg-sky-100 border-sky-400 scale-105' : 'bg-slate-50 border-slate-200'
+                        }">${ic}</button>`
+                    ).join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Màu sắc</label>
+                  <div class="flex flex-wrap gap-2">
+                    ${JAR_COLORS.map(
+                      (c) => `
+                      <button type="button" onclick="MJ.pickJarColor('${c.id}')"
+                        class="w-7 h-7 rounded-full border-2 transition ${c.bg} ${
+                          selectedColor === c.id ? 'border-slate-700 scale-110' : 'border-transparent'
+                        }"></button>`
+                    ).join('')}
+                  </div>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold shadow-sm transition">
+                  ${editingJar ? 'Lưu thay đổi' : 'Tạo hũ'}
+                </button>
+              </form>
+            </div>
+          `;
+        } else if (ui.modal.type === 'jar_history') {
+          const jarNode = derived.tree.computedMap[ui.modal.jarId];
+          if (jarNode) {
+            const descIds = getDescendantIds(jarNode);
+            const q = (ui.modal.search || '').trim().toLowerCase();
+            const txs = derived.activeTxs.filter(
+              (t) => t.type === 'expense' && descIds.includes(t.jarId) && (!q || (t.title || '').toLowerCase().includes(q))
+            );
+            content = `
+              <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-6 shadow-xl border border-sky-100 max-h-[88vh] flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 class="text-lg font-extrabold text-slate-800">${escapeHtml(jarNode.icon || '🫧')} ${escapeHtml(jarNode.name)}</h3>
+                    <p class="text-xs text-slate-500 tabular-nums">
+                      Đã tiêu ${formatVND(jarNode.totalSpent)} / ${formatVND(jarNode.allocatedAmount)} • Còn <strong class="text-sky-600">${formatVND(jarNode.remaining)}</strong>
+                    </p>
+                  </div>
+                  <button onclick="MJ.closeModal()" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400">${SVG.x('w-5 h-5')}</button>
+                </div>
+
+                <div class="flex gap-2 mb-3">
+                  <input type="text" placeholder="🔍 Tìm sản phẩm trong hũ..." value="${escapeHtml(ui.modal.search || '')}"
+                    oninput="MJ.setJarHistorySearch(this.value)"
+                    class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none" />
+                  <button onclick="MJ.openExpenseModal('', '${jarNode.id}')" class="px-3.5 py-2 rounded-xl bg-sky-500 text-white text-xs font-bold shrink-0">+ Chi tiêu</button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto divide-y divide-slate-100">
+                  ${
+                    txs.length === 0
+                      ? `<div class="py-10 text-center text-sm text-slate-400">Chưa có khoản chi tiêu nào trong hũ này.</div>`
+                      : txs
+                          .map(
+                            (tx) => `
+                        <div class="py-3 flex items-center justify-between gap-2">
+                          <div class="min-w-0">
+                            <div class="font-semibold text-sm text-slate-800 truncate">${escapeHtml(tx.title)}</div>
+                            <div class="text-xs text-slate-400">
+                              ${formatDateVN(tx.transactionDate)}
+                              ${tx.jarId !== jarNode.id && derived.tree.computedMap[tx.jarId] ? ` • <span class="text-sky-600">${escapeHtml(derived.tree.computedMap[tx.jarId].name)}</span>` : ''}
+                            </div>
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-bold text-sm text-rose-600 tabular-nums">-${formatVND(tx.amount)}</span>
+                            <button onclick="MJ.openExpenseModal('${tx.id}', '')" class="p-1 text-sky-600 hover:bg-sky-50 rounded-lg">${SVG.edit('w-3.5 h-3.5')}</button>
+                            <button onclick="MJ.confirmDeleteExpense('${tx.id}')" class="p-1 text-rose-500 hover:bg-rose-50 rounded-lg">${SVG.trash('w-3.5 h-3.5')}</button>
+                          </div>
+                        </div>`
+                          )
+                          .join('')
+                  }
+                </div>
+              </div>
+            `;
+          }
+        } else if (ui.modal.type === 'close_period') {
+          const { activePeriod, tree } = derived;
+          const nonSavingsRoots = tree.roots.filter((r) => !r.isSavings);
+          const totalTransfer = nonSavingsRoots.reduce((s, r) => s + (r.remaining > 0 ? r.remaining : 0), 0);
+          const end = new Date(activePeriod.endDate);
+          end.setDate(end.getDate() + 1);
+          const nextCycle = getDefaultCycleDates(data.settings.cycleStartDay, end);
+
+          content = `
+            <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-6 shadow-xl border border-sky-100 max-h-[92vh] overflow-y-auto space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold text-slate-800">Xác nhận Kết thúc kỳ</h3>
+                <button onclick="MJ.closeModal()" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400">${SVG.x('w-5 h-5')}</button>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-pink-50 border border-pink-100 text-xs text-slate-700 space-y-1">
+                <div>Kỳ sắp đóng: <strong>${escapeHtml(activePeriod.name)}</strong></div>
+                <div>Tổng tiền dư chuyển vào Tiết kiệm: <strong class="text-pink-600 text-sm">+${formatVND(totalTransfer)}</strong></div>
+              </div>
+
+              <form onsubmit="MJ.submitClosePeriod(event)" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Tổng ngân sách dự kiến kỳ mới (VNĐ) *</label>
+                  <input id="cl-budget" type="text" inputmode="numeric" value="${formatInputVND(activePeriod.totalBudget)}"
+                    oninput="this.value = MJ.fmtInput(this.value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 font-bold text-sky-700 tabular-nums outline-none" required />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Tên kỳ mới</label>
+                  <input id="cl-name" type="text" value="${escapeHtml(nextCycle.name)}"
+                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none" required />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày bắt đầu</label>
+                    <input id="cl-start" type="date" value="${nextCycle.startDate}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" required />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày kết thúc</label>
+                    <input id="cl-end" type="date" value="${nextCycle.endDate}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" required />
+                  </div>
+                </div>
+                <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                  <input id="cl-copy" type="checkbox" checked class="rounded text-sky-500" />
+                  <span>Giữ nguyên cấu trúc hũ & nhánh con cho kỳ mới</span>
+                </label>
+
+                <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <strong>Lưu ý:</strong> Kỳ cũ sẽ bị khóa vĩnh viễn (chỉ đọc) để chống chốt kỳ 2 lần.
+                </div>
+
+                <div class="flex gap-2.5 pt-1">
+                  <button type="button" onclick="MJ.closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-sm font-semibold">Hủy</button>
+                  <button type="submit" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold">Xác nhận Chốt kỳ</button>
+                </div>
+              </form>
+            </div>
+          `;
+        } else if (ui.modal.type === 'confirm') {
+          content = `
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-sky-100">
+              <h3 class="text-lg font-bold text-slate-800">${escapeHtml(ui.modal.title)}</h3>
+              <p class="text-sm text-slate-600 mt-2 leading-relaxed">${escapeHtml(ui.modal.message)}</p>
+              <div class="mt-6 flex justify-end gap-2.5">
+                <button onclick="MJ.closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">Hủy</button>
+                <button onclick="MJ.runConfirmAction()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white ${
+                  ui.modal.danger ? 'bg-rose-500 hover:bg-rose-600' : 'bg-sky-500 hover:bg-sky-600'
+                }">${escapeHtml(ui.modal.confirmText || 'Xác nhận')}</button>
+              </div>
+            </div>
+          `;
+        }
+
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+            ${content}
+          </div>
+        `;
+      }
+
+      // ======================================================================
+      // 9. MAIN RENDER FUNCTION
+      // ======================================================================
+      function render() {
+        const appEl = document.getElementById('app');
+        if (!appEl) return;
+
+        if (!ui.unlocked) {
+          appEl.innerHTML = renderPinLock();
+          renderModal();
+          return;
+        }
+
+        const derived = getDerived();
+        const navItems = [
+          { id: 'dashboard', label: 'Tổng quan', icon: SVG.dashboard },
+          { id: 'allocate', label: 'Hũ & Phân bổ', icon: SVG.pie },
+          { id: 'history', label: 'Lịch sử & TK', icon: SVG.history },
+          { id: 'settings', label: 'Chốt kỳ & CĐ', icon: SVG.settings },
+        ];
+
+        let mainContent = '';
+        if (!derived.activePeriod && ui.activeTab !== 'settings' && ui.activeTab !== 'history') {
+          mainContent = renderCreatePeriodView();
+        } else if (ui.activeTab === 'dashboard') {
+          mainContent = renderDashboard(derived);
+        } else if (ui.activeTab === 'allocate') {
+          mainContent = renderAllocateView(derived);
+        } else if (ui.activeTab === 'history') {
+          mainContent = renderHistoryAndReports(derived);
+        } else {
+          mainContent = renderCloseAndSettings(derived);
+        }
+
+        appEl.innerHTML = `
+          <div class="min-h-screen pb-24 md:pb-10">
+            <!-- PC TOP NAVIGATION BAR -->
+            <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-sky-100 shadow-2xs">
+              <div class="max-w-6xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${SVG.fish('w-9 h-9 shrink-0')}
+                  <div class="min-w-0">
+                    <h1 class="font-extrabold text-base sm:text-lg bg-gradient-to-r from-sky-600 to-pink-500 bg-clip-text text-transparent leading-tight">Money Jars</h1>
+                    <p class="text-[11px] text-slate-400 truncate hidden sm:block">${derived.activePeriod ? escapeHtml(derived.activePeriod.name) : 'Quản lý tài chính cá nhân'}</p>
+                  </div>
+                </div>
+
+                <!-- Desktop Nav Links -->
+                <nav class="hidden md:flex items-center gap-1 bg-sky-50/70 p-1 rounded-2xl border border-sky-100">
+                  ${navItems
+                    .map(
+                      (item) => `
+                    <button onclick="MJ.setTab('${item.id}')"
+                      class="px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition ${
+                        ui.activeTab === item.id
+                          ? 'bg-white text-sky-600 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }">
+                      ${item.icon('w-4 h-4')}<span>${item.label}</span>
+                    </button>`
+                    )
+                    .join('')}
+                </nav>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <div class="hidden sm:block">${renderSyncBadge()}</div>
+                  <button onclick="MJ.openExpenseModal('', '')"
+                    class="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-pink-400 hover:from-sky-600 hover:to-pink-500 text-white text-sm font-bold shadow-sm transition">
+                    ${SVG.plus('w-4 h-4')}<span>Chi tiêu</span>
+                  </button>
+                  <button onclick="MJ.lockApp()"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200/80 text-xs font-semibold transition"
+                    title="Khóa ứng dụng">
+                    ${SVG.lock('w-4 h-4')}<span class="hidden sm:inline">Khóa</span>
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            <!-- MAIN CONTENT -->
+            <main class="max-w-6xl mx-auto px-3 sm:px-5 pt-5">
+              ${mainContent}
+            </main>
+
+            <!-- MOBILE FLOATING ACTION BUTTON -->
+            <button onclick="MJ.openExpenseModal('', '')"
+              class="md:hidden fixed right-4 bottom-20 z-30 flex items-center gap-1.5 px-4 py-3.5 rounded-full bg-gradient-to-r from-sky-500 to-pink-400 text-white font-bold shadow-lg shadow-sky-300/60 active:scale-95 transition">
+              ${SVG.plus('w-5 h-5')}<span class="text-sm">Chi tiêu</span>
+            </button>
+
+            <!-- MOBILE BOTTOM NAVIGATION -->
+            <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-sky-100 px-2 py-1.5 flex justify-around items-center shadow-lg">
+              ${navItems
+                .map(
+                  (item) => `
+                <button onclick="MJ.setTab('${item.id}')"
+                  class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl min-w-[64px] transition ${
+                    ui.activeTab === item.id ? 'text-sky-600 bg-sky-50/80' : 'text-slate-400'
+                  }">
+                  ${item.icon('w-5 h-5')}
+                  <span class="text-[10px] font-semibold mt-0.5">${item.label}</span>
+                </button>`
+                )
+                .join('')}
+            </nav>
+          </div>
+        `;
+
+        renderModal();
+      }
+
+      // ======================================================================
+      // 10. EVENT HANDLERS (GLOBAL MJ CONTROLLER)
+      // ======================================================================
+      let pendingConfirmFn = null;
+
+      window.MJ = {
+        fmtInput: formatInputVND,
+
+        // --- PIN LOCK ---
+        pinDigit(d) {
+          if (ui.pinShaking || ui.pinInput.length >= 6) return;
+          ui.pinInput += d;
+          ui.pinError = '';
+          render();
+          if (ui.pinInput.length === 6) {
+            if (ui.pinInput === FIXED_PIN) {
+              try {
+                sessionStorage.setItem(UNLOCK_SESSION_KEY, 'true');
+              } catch {}
+              ui.unlocked = true;
+              ui.pinInput = '';
+              render();
+              if (data.cloudUrl) pullFromCloud(true);
+            } else {
+              setTimeout(() => {
+                ui.pinError = 'Mật khẩu chưa đúng, vui lòng thử lại';
+                ui.pinShaking = true;
+                render();
+                setTimeout(() => {
+                  ui.pinShaking = false;
+                  ui.pinInput = '';
+                  render();
+                }, 420);
+              }, 120);
+            }
+          }
+        },
+        pinBackspace() {
+          if (ui.pinShaking) return;
+          ui.pinInput = ui.pinInput.slice(0, -1);
+          ui.pinError = '';
+          render();
+        },
+        pinClear() {
+          if (ui.pinShaking) return;
+          ui.pinInput = '';
+          ui.pinError = '';
+          render();
+        },
+        lockApp() {
+          try {
+            sessionStorage.removeItem(UNLOCK_SESSION_KEY);
+          } catch {}
+          ui.unlocked = false;
+          ui.pinInput = '';
+          ui.pinError = '';
+          ui.modal = null;
+          render();
+        },
+
+        // --- NAVIGATION ---
+        setTab(tab) {
+          ui.activeTab = tab;
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        setHistorySubTab(sub) {
+          ui.historySubTab = sub;
+          render();
+        },
+        setFilter(key, val) {
+          ui[key] = val;
+          if (key === 'filterPeriod') ui.filterJar = 'ALL';
+          render();
+        },
+        setReportPeriod(id) {
+          ui.reportPeriodId = id;
+          render();
+        },
+        toggleExpand(jarId, defaultOpen = false) {
+          const current = defaultOpen ? ui.expandedJars[jarId] !== false : !!ui.expandedJars[jarId];
+          ui.expandedJars[jarId] = !current;
+          render();
+        },
+
+        // --- CREATE PERIOD ---
+        async submitCreatePeriod(e) {
+          e.preventDefault();
+          const totalBudget = parseVND(document.getElementById('cp-budget').value);
+          const name = document.getElementById('cp-name').value.trim();
+          const startDate = document.getElementById('cp-start').value;
+          const endDate = document.getElementById('cp-end').value;
+          const starter = document.getElementById('cp-starter').checked;
+
+          if (!name) return showToast('Vui lòng nhập tên kỳ ngân sách.', 'error');
+          if (totalBudget <= 0) return showToast('Tổng số tiền phải lớn hơn 0đ.', 'error');
+          if (endDate < startDate) return showToast('Ngày kết thúc phải sau ngày bắt đầu.', 'error');
+
+          const periodId = generateId();
+          const now = new Date().toISOString();
+          data.periods.unshift({
+            id: periodId,
+            name,
+            startDate,
+            endDate,
+            totalBudget,
+            status: 'draft',
+            createdAt: now,
+          });
+
+          data.jars.push({
+            id: generateId(),
+            periodId,
+            parentId: null,
+            name: 'Tiết kiệm',
+            icon: '🐷',
+            color: 'pink',
+            allocatedAmount: 0,
+            isSavings: true,
+            sortOrder: 0,
+            createdAt: now,
+          });
+
+          if (starter) {
+            [
+              { name: 'Sinh hoạt thiết yếu', icon: '🏠', color: 'sky' },
+              { name: 'Tự thưởng', icon: '☕', color: 'rose' },
+              { name: 'Makeup & Chăm sóc', icon: '💄', color: 'violet' },
+              { name: 'Dự trù phát sinh', icon: '🛡️', color: 'teal' },
+            ].forEach((t, i) => {
+              data.jars.push({
+                id: generateId(),
+                periodId,
+                parentId: null,
+                name: t.name,
+                icon: t.icon,
+                color: t.color,
+                allocatedAmount: 0,
+                isSavings: false,
+                sortOrder: i + 1,
+                createdAt: now,
+              });
+            });
+          }
+
+          await saveData();
+          showToast('Đã tạo kỳ ngân sách mới! Hãy phân bổ 100% tiền vào các hũ.');
+          ui.activeTab = 'allocate';
+          render();
+        },
+
+        // --- TOTAL BUDGET & ACTIVATION ---
+        toggleEditTotalBudget() {
+          ui.editingTotalBudget = !ui.editingTotalBudget;
+          render();
+        },
+        async saveTotalBudget() {
+          const derived = getDerived();
+          const newTotal = parseVND(document.getElementById('edit-total-budget').value);
+          if (newTotal <= 0) return showToast('Tổng ngân sách phải lớn hơn 0đ.', 'error');
+          if (newTotal < derived.stats.totalAllocated) {
+            return showToast('Không thể nhỏ hơn tổng tiền đã phân bổ vào các hũ gốc.', 'error');
+          }
+          derived.activePeriod.totalBudget = newTotal;
+          ui.editingTotalBudget = false;
+          await saveData();
+          showToast('Đã cập nhật tổng ngân sách kỳ.');
+          render();
+        },
+        async activatePeriod() {
+          const derived = getDerived();
+          if (!derived.activePeriod) return;
+          if (derived.stats.unallocated !== 0) {
+            return showToast('Tổng phân bổ các hũ gốc phải bằng đúng 100% tổng ngân sách kỳ!', 'error');
+          }
+          derived.activePeriod.status = 'active';
+          data.transactions.unshift({
+            id: generateId(),
+            periodId: derived.activePeriod.id,
+            jarId: null,
+            type: 'allocation',
+            title: `Phân bổ ngân sách ${derived.activePeriod.name}`,
+            amount: derived.activePeriod.totalBudget,
+            transactionDate: getTodayISO(),
+            note: 'Xác nhận hoàn tất phân bổ 100% ngân sách kỳ',
+            idempotencyKey: generateId(),
+            createdAt: new Date().toISOString(),
+          });
+          await saveData();
+          showToast('Đã kích hoạt kỳ ngân sách! Bạn có thể bắt đầu ghi chi tiêu.');
+          ui.activeTab = 'dashboard';
+          render();
+        },
+
+        // --- JAR MODAL & CRUD ---
+        openJarModal(jarId, parentId) {
+          const editingJar = jarId ? data.jars.find((j) => j.id === jarId) : null;
+          ui.modal = {
+            type: 'jar',
+            editingJar,
+            parentId: parentId || null,
+            selectedIcon: editingJar?.icon || '🫧',
+            selectedColor: editingJar?.color || 'sky',
+            error: '',
+          };
+          renderModal();
+        },
+        pickJarIcon(ic) {
+          if (ui.modal?.type !== 'jar') return;
+          ui.modal.draftName = document.getElementById('jar-name')?.value || '';
+          ui.modal.draftAmount = document.getElementById('jar-amount')?.value || '';
+          ui.modal.selectedIcon = ic;
+          renderModal();
+        },
+        pickJarColor(col) {
+          if (ui.modal?.type !== 'jar') return;
+          ui.modal.draftName = document.getElementById('jar-name')?.value || '';
+          ui.modal.draftAmount = document.getElementById('jar-amount')?.value || '';
+          ui.modal.selectedColor = col;
+          renderModal();
+        },
+        fillMaxJarAmount(val) {
+          const el = document.getElementById('jar-amount');
+          if (el) el.value = formatInputVND(val);
+        },
+        async submitJar(e) {
+          e.preventDefault();
+          const derived = getDerived();
+          const { editingJar, parentId, selectedIcon, selectedColor } = ui.modal;
+          const name = document.getElementById('jar-name').value.trim();
+          const allocatedAmount = parseVND(document.getElementById('jar-amount').value);
+
+          const parentNode = parentId ? derived.tree.computedMap[parentId] : null;
+          const currentAmt = editingJar ? editingJar.allocatedAmount : 0;
+          const maxAllowed = parentNode ? parentNode.unassignedInJar + currentAmt : derived.stats.unallocated + currentAmt;
+          const minAllowed = editingJar ? derived.tree.computedMap[editingJar.id]?.childrenAllocated || 0 : 0;
+
+          if (!name) {
+            ui.modal.error = 'Vui lòng nhập tên hũ.';
+            return renderModal();
+          }
+          if (allocatedAmount > maxAllowed) {
+            ui.modal.error = parentNode
+              ? `Vượt quá phần còn trống của hũ cha "${parentNode.name}" (tối đa ${formatVND(maxAllowed)}).`
+              : `Vượt quá ngân sách chưa phân bổ của kỳ (tối đa ${formatVND(maxAllowed)}).`;
+            return renderModal();
+          }
+          if (allocatedAmount < minAllowed) {
+            ui.modal.error = `Không thể nhỏ hơn tổng ngân sách các nhánh con (${formatVND(minAllowed)}).`;
+            return renderModal();
+          }
+
+          if (editingJar) {
+            editingJar.name = name;
+            editingJar.allocatedAmount = allocatedAmount;
+            editingJar.icon = selectedIcon;
+            editingJar.color = selectedColor;
+          } else {
+            const siblings = derived.activeJars.filter((j) => (j.parentId || null) === (parentId || null));
+            data.jars.push({
+              id: generateId(),
+              periodId: derived.activePeriod.id,
+              parentId: parentId || null,
+              name,
+              icon: selectedIcon,
+              color: selectedColor,
+              allocatedAmount,
+              isSavings: false,
+              sortOrder: siblings.length,
+              createdAt: new Date().toISOString(),
+            });
+            if (parentId) ui.expandedJars[parentId] = true;
+          }
+
+          ui.modal = null;
+          await saveData();
+          showToast(editingJar ? 'Đã cập nhật hũ tiền!' : `Đã tạo hũ "${name}"!`);
+          render();
+        },
+        async reorderJar(jarId, dir) {
+          const derived = getDerived();
+          const targetJar = derived.activeJars.find((j) => j.id === jarId);
+          if (!targetJar) return;
+          const siblings = derived.activeJars
+            .filter((j) => (j.parentId || null) === (targetJar.parentId || null))
+            .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+          const idx = siblings.findIndex((s) => s.id === jarId);
+          const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+          if (idx < 0 || swapIdx < 0 || swapIdx >= siblings.length) return;
+          siblings.forEach((s, i) => (s.sortOrder = i));
+          const tmp = siblings[idx].sortOrder;
+          siblings[idx].sortOrder = siblings[swapIdx].sortOrder;
+          siblings[swapIdx].sortOrder = tmp;
+          await saveData();
+          render();
+        },
+        confirmDeleteJar(jarId) {
+          const derived = getDerived();
+          const node = derived.tree.computedMap[jarId];
+          if (!node || node.isSavings) return showToast('Không thể xóa hũ Tiết kiệm.', 'error');
+          const descIds = getDescendantIds(node);
+          const hasTx = derived.activeTxs.some((t) => descIds.includes(t.jarId));
+          if (hasTx) {
+            return showToast(`Hũ "${node.name}" đang có giao dịch. Hãy xóa giao dịch trước khi xóa hũ.`, 'error');
+          }
+          pendingConfirmFn = async () => {
+            data.jars = data.jars.filter((j) => !descIds.includes(j.id));
+            await saveData();
+            showToast(`Đã xóa hũ "${node.name}".`);
+            render();
+          };
+          ui.modal = {
+            type: 'confirm',
+            title: `Xóa hũ "${node.name}"?`,
+            message:
+              descIds.length > 1
+                ? `Hũ này có ${descIds.length - 1} nhánh con bên trong. Tất cả nhánh con cũng sẽ bị xóa.`
+                : `Bạn có chắc muốn xóa hũ "${node.name}" (${formatVND(node.allocatedAmount)})?`,
+            confirmText: 'Xóa hũ',
+            danger: true,
+          };
+          renderModal();
+        },
+
+        // --- EXPENSE MODAL & CRUD ---
+        openExpenseModal(txId, defaultJarId) {
+          const derived = getDerived();
+          if (!derived.activePeriod) return showToast('Vui lòng tạo kỳ ngân sách trước.', 'error');
+          if (derived.activePeriod.status === 'draft') {
+            showToast('Hãy hoàn tất phân bổ 100% ngân sách trước khi chi tiêu nhé!', 'error');
+            ui.activeTab = 'allocate';
+            return render();
+          }
+          const editingTx = txId ? data.transactions.find((t) => t.id === txId) : null;
+          ui.modal = {
+            type: 'expense',
+            editingTx,
+            defaultJarId: defaultJarId || '',
+            idempotencyKey: editingTx?.idempotencyKey || generateId(),
+            error: '',
+            overspendWarning: '',
+          };
+          renderModal();
+        },
+        clearOverspendWarning() {
+          if (ui.modal?.type === 'expense') {
+            ui.modal.overspendWarning = '';
+            renderModal();
+          }
+        },
+        async submitExpense(e, bypassOverspend) {
+          if (e) e.preventDefault();
+          if (ui.submitting) return;
+
+          const derived = getDerived();
+          const { editingTx, idempotencyKey } = ui.modal;
+          const title = document.getElementById('exp-title').value.trim();
+          const amountStr = document.getElementById('exp-amount').value;
+          const amount = parseVND(amountStr);
+          const jarId = document.getElementById('exp-jar').value;
+          const transactionDate = document.getElementById('exp-date').value;
+          const note = document.getElementById('exp-note').value.trim();
+
+          // Save draft in case re-render needed for warning/error
+          ui.modal.draftTitle = title;
+          ui.modal.draftAmount = amountStr;
+          ui.modal.draftJarId = jarId;
+          ui.modal.draftDate = transactionDate;
+          ui.modal.draftNote = note;
+
+          const selectedJar = derived.tree.computedMap[jarId];
+          if (!title) {
+            ui.modal.error = 'Vui lòng nhập tên sản phẩm hoặc nội dung chi tiêu.';
+            return renderModal();
+          }
+          if (amount <= 0) {
+            ui.modal.error = 'Số tiền chi tiêu phải lớn hơn 0đ.';
+            return renderModal();
+          }
+          if (!selectedJar) {
+            ui.modal.error = 'Vui lòng chọn hũ cần trừ tiền.';
+            return renderModal();
+          }
+
+          const effectiveRemaining =
+            editingTx && editingTx.jarId === jarId
+              ? selectedJar.remaining + Number(editingTx.amount || 0)
+              : selectedJar.remaining;
+
+          if (amount > effectiveRemaining && !bypassOverspend) {
+            const deficit = amount - effectiveRemaining;
+            if (!data.settings.allowOverspend) {
+              ui.modal.error = `Số tiền vượt quá số dư còn lại của hũ "${selectedJar.name}" (${formatVND(effectiveRemaining)}). Đang bật chế độ chặn chi vượt ngân sách.`;
+              return renderModal();
+            } else {
+              ui.modal.error = '';
+              ui.modal.overspendWarning = `Khoản chi này vượt số dư hũ "${selectedJar.name}" ${formatVND(deficit)}. Số dư hũ sẽ bị âm. Bạn có chắc chắn muốn lưu không?`;
+              return renderModal();
+            }
+          }
+
+          // Anti-duplicate idempotency check
+          if (!editingTx && data.transactions.some((t) => t.idempotencyKey === idempotencyKey)) {
+            ui.modal = null;
+            showToast('Giao dịch này đã được ghi nhận trước đó.', 'error');
+            return render();
+          }
+
+          ui.submitting = true;
+          try {
+            if (editingTx) {
+              editingTx.title = title;
+              editingTx.amount = amount;
+              editingTx.jarId = jarId;
+              editingTx.transactionDate = transactionDate;
+              editingTx.note = note;
+              editingTx.updatedAt = new Date().toISOString();
+            } else {
+              data.transactions.unshift({
+                id: generateId(),
+                periodId: derived.activePeriod.id,
+                jarId,
+                type: 'expense',
+                title,
+                amount,
+                transactionDate,
+                note,
+                idempotencyKey,
+                createdAt: new Date().toISOString(),
+              });
+            }
+            ui.modal = null;
+            await saveData();
+            showToast(editingTx ? 'Đã cập nhật khoản chi tiêu!' : `Đã ghi nhận chi tiêu ${formatVND(amount)}!`);
+          } finally {
+            ui.submitting = false;
+            render();
+          }
+        },
+        confirmDeleteExpense(txId) {
+          const tx = data.transactions.find((t) => t.id === txId);
+          if (!tx) return;
+          pendingConfirmFn = async () => {
+            data.transactions = data.transactions.filter((t) => t.id !== txId);
+            await saveData();
+            showToast(`Đã xóa và hoàn lại ${formatVND(tx.amount)}.`);
+            render();
+          };
+          ui.modal = {
+            type: 'confirm',
+            title: 'Xóa khoản chi tiêu?',
+            message: `Bạn có chắc muốn xóa "${tx.title}" (${formatVND(tx.amount)})? Số tiền sẽ được tự động hoàn lại vào hũ tương ứng ngay lập tức.`,
+            confirmText: 'Xóa & Hoàn tiền',
+            danger: true,
+          };
+          renderModal();
+        },
+
+        // --- JAR HISTORY MODAL ---
+        openJarHistoryModal(jarId) {
+          ui.modal = { type: 'jar_history', jarId, search: '' };
+          renderModal();
+        },
+        setJarHistorySearch(val) {
+          if (ui.modal?.type === 'jar_history') {
+            ui.modal.search = val;
+            renderModal();
+          }
+        },
+
+        // --- CLOSE PERIOD ---
+        openClosePeriodModal() {
+          const derived = getDerived();
+          if (!derived.activePeriod || derived.activePeriod.status === 'closed') {
+            return showToast('Không có kỳ đang hoạt động để chốt.', 'error');
+          }
+          ui.modal = { type: 'close_period' };
+          renderModal();
+        },
+        async submitClosePeriod(e) {
+          e.preventDefault();
+          const derived = getDerived();
+          const { activePeriod, tree, activeJars, stats } = derived;
+          if (!activePeriod || activePeriod.status === 'closed') {
+            ui.modal = null;
+            return showToast('Kỳ này đã được chốt trước đó!', 'error');
+          }
+          const savingsJar = tree.roots.find((r) => r.isSavings);
+          if (!savingsJar) return showToast('Không tìm thấy hũ Tiết kiệm.', 'error');
+
+          const newTotalBudget = parseVND(document.getElementById('cl-budget').value);
+          const newName = document.getElementById('cl-name').value.trim();
+          const newStartDate = document.getElementById('cl-start').value;
+          const newEndDate = document.getElementById('cl-end').value;
+          const copyStructure = document.getElementById('cl-copy').checked;
+
+          if (newTotalBudget <= 0) return showToast('Ngân sách kỳ mới phải lớn hơn 0đ.', 'error');
+
+          const nowISO = new Date().toISOString();
+          const todayISO = getTodayISO();
+          let totalTransferred = 0;
+          const breakdown = [];
+
+          for (const root of tree.roots) {
+            if (root.isSavings) continue;
+            if (root.remaining > 0) {
+              totalTransferred += root.remaining;
+              data.transactions.unshift({
+                id: generateId(),
+                periodId: activePeriod.id,
+                jarId: root.id,
+                targetJarId: savingsJar.id,
+                type: 'transfer',
+                title: `Chuyển tiền dư cuối kỳ từ "${root.name}" sang Tiết kiệm`,
+                amount: root.remaining,
+                transactionDate: todayISO,
+                note: `Chốt kỳ ${activePeriod.name}`,
+                idempotencyKey: generateId(),
+                createdAt: nowISO,
+              });
+            }
+            breakdown.push({
+              jarName: root.name,
+              allocated: root.allocatedAmount,
+              spent: root.totalSpent,
+              transferred: root.remaining > 0 ? root.remaining : 0,
+            });
+          }
+
+          activePeriod.status = 'closed';
+          activePeriod.closedAt = nowISO;
+          activePeriod.closingSummary = {
+            totalBudget: stats.totalBudget,
+            totalSpent: stats.totalSpent,
+            totalTransferredToSavings: totalTransferred,
+            jarBreakdown: breakdown,
+            closedAt: nowISO,
+          };
+
+          const newPeriodId = generateId();
+          data.periods.unshift({
+            id: newPeriodId,
+            name: newName,
+            startDate: newStartDate,
+            endDate: newEndDate,
+            totalBudget: newTotalBudget,
+            status: 'draft',
+            createdAt: new Date(Date.now() + 1000).toISOString(),
+          });
+
+          if (copyStructure) {
+            const idMap = {};
+            activeJars.forEach((j) => (idMap[j.id] = generateId()));
+            activeJars.forEach((j) => {
+              data.jars.push({
+                ...j,
+                id: idMap[j.id],
+                periodId: newPeriodId,
+                parentId: j.parentId ? idMap[j.parentId] : null,
+                createdAt: new Date().toISOString(),
+              });
+            });
+          } else {
+            data.jars.push({
+              id: generateId(),
+              periodId: newPeriodId,
+              parentId: null,
+              name: 'Tiết kiệm',
+              icon: '🐷',
+              color: 'pink',
+              allocatedAmount: 0,
+              isSavings: true,
+              sortOrder: 0,
+              createdAt: new Date().toISOString(),
+            });
+          }
+
+          ui.modal = null;
+          await saveData();
+          showToast(`Đã chốt kỳ! Chuyển ${formatVND(totalTransferred)} vào Tiết kiệm và tạo kỳ mới.`);
+          ui.activeTab = 'allocate';
+          render();
+        },
+
+        // --- SETTINGS, CLOUD SYNC & BACKUP ---
+        async saveSettingsForm(e) {
+          e.preventDefault();
+          const cycleStartDay = Math.min(Math.max(parseInt(document.getElementById('set-cycle').value, 10) || 10, 1), 28);
+          const warningPct = Math.min(Math.max(parseInt(document.getElementById('set-warn').value, 10) || 70, 10), 95);
+          const dangerPct = Math.min(Math.max(parseInt(document.getElementById('set-danger').value, 10) || 80, 20), 100);
+          const allowOverspend = document.getElementById('set-overspend').checked;
+          data.settings = { cycleStartDay, warningPct, dangerPct, allowOverspend };
+          await saveData();
+          showToast('Đã lưu cài đặt thành công.');
+          render();
+        },
+        async saveCloudUrl() {
+          const url = document.getElementById('set-cloud-url').value.trim();
+          data.cloudUrl = url;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          if (!url) {
+            ui.syncStatus = 'local';
+            showToast('Đã tắt đồng bộ đám mây (chuyển về lưu trên máy).');
+            return render();
+          }
+          await pullFromCloud(false);
+        },
+        async manualSync() {
+          await pullFromCloud(false);
+        },
+        exportJSON() {
+          const blob = new Blob([JSON.stringify({ app: 'Money Jars', exportedAt: new Date().toISOString(), ...data }, null, 2)], {
+            type: 'application/json',
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `money-jars-backup-${getTodayISO()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        },
+        exportCSV() {
+          const jarMap = {};
+          data.jars.forEach((j) => (jarMap[j.id] = j.name));
+          const header = ['Ngày', 'Nội dung', 'Loại', 'Hũ', 'Số tiền (VNĐ)', 'Ghi chú'];
+          const rows = data.transactions.map((t) => [
+            formatDateVN(t.transactionDate),
+            `"${(t.title || '').replace(/"/g, '""')}"`,
+            t.type,
+            `"${(jarMap[t.jarId] || '').replace(/"/g, '""')}"`,
+            t.amount,
+            `"${(t.note || '').replace(/"/g, '""')}"`,
+          ]);
+          const csv = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `money-jars-transactions-${getTodayISO()}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        },
+        importJSON(e) {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            try {
+              const parsed = JSON.parse(ev.target.result);
+              if (!parsed || !Array.isArray(parsed.periods)) {
+                return showToast('File sao lưu không hợp lệ.', 'error');
+              }
+              data.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+              data.periods = parsed.periods || [];
+              data.jars = parsed.jars || [];
+              data.transactions = parsed.transactions || [];
+              await saveData();
+              showToast('Đã khôi phục dữ liệu sao lưu thành công!');
+              render();
+            } catch {
+              showToast('Không thể đọc file sao lưu JSON.', 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        },
+
+        // --- MODAL HELPERS ---
+        closeModal() {
+          ui.modal = null;
+          pendingConfirmFn = null;
+          renderModal();
+        },
+        async runConfirmAction() {
+          const fn = pendingConfirmFn;
+          ui.modal = null;
+          pendingConfirmFn = null;
+          renderModal();
+          if (fn) await fn();
+        },
+      };
+
+      // Physical Keyboard Support for PIN Screen
+      window.addEventListener('keydown', (e) => {
+        if (ui.unlocked) return;
+        if (e.key >= '0' && e.key <= '9') {
+          e.preventDefault();
+          MJ.pinDigit(e.key);
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          MJ.pinBackspace();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          MJ.pinClear();
+        }
+      });
+
+      // Boot Application
+      loadLocalData();
+      render();
+      if (ui.unlocked && data.cloudUrl) {
+        pullFromCloud(true);
+      }
+    })();
+  </script>
+</body>
+</html>
